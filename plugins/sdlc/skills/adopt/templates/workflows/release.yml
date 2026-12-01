@@ -1,0 +1,23 @@
+name: Release
+
+on:
+  push: { branches: [main] }
+
+permissions:
+  contents: read
+
+jobs:
+  # Opens and updates the release PR; on merge, tags and writes CHANGELOG.md.
+  release:
+    uses: pedronastasi/dev-standards/.github/workflows/release-please.yml@main
+    permissions: { contents: write, pull-requests: write }
+
+  # Publish or deploy jobs go here, gated on the release:
+  #
+  # deploy:
+  #   needs: release
+  #   if: needs.release.outputs.release_created == 'true'
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #       with: { ref: '${{ needs.release.outputs.tag_name }}' }

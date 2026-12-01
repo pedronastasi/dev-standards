@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Typecheck, lint, format, tests, build, spec metadata, Renovate config,
+  # secrets and CodeQL: https://github.com/pedronastasi/dev-standards
+  standard:
+    uses: pedronastasi/dev-standards/.github/workflows/node-ci.yml@main
+    permissions: { contents: read, security-events: write }
+    with:
+      node-versions: '[22, 24]'
+      codeql: true
+
+  # Checks only this repository has go here as extra jobs.

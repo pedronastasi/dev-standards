@@ -1,0 +1,145 @@
+name: Node CI (reusable)
+
+# Called from each repository's own .github/workflows/ci.yml:
+#
+#   jobs:
+#     standard:
+#       uses: pedronastasi/dev-standards/.github/workflows/node-ci.yml@main
+#       permissions: { contents: read, security-events: write }
+#       with: { node-versions: '[22, 24]' }
+#
+# Checks a repository does not have are skipped rather than failed: every
+# package script runs with --if-present, and the spec check runs only when the
+# repository has a constitution. Repository-specific checks (end-to-end
+# tests, docs builds, Docker) stay as extra jobs in the caller's workflow.
+
+on:
+  workflow_call:
+    inputs:
+      node-versions:
+        description: JSON array of Node major versions; every line the `engines` range admits.
+        type: string
+        default: '[24]'
+      specs-dir:
+        type: string
+        default: specs
+      adr-dir:
+        type: string
+        default: docs/adr
+      tests-dir:
+        type: string
+        default: test
+      cite-pattern:
+        description: Regex whose first group is the cited spec number.
+        type: string
+        default: 'specs/(\d{3})'
+      codeql:
+        description: CodeQL needs GitHub Advanced Security on private organisation repositories; set false there.
+        type: boolean
+        default: true
+      standards-ref:
+        description: Ref of pedronastasi/dev-standards whose spec-index script is run. Match the ref in `uses:`.
+        type: string
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ${{ fromJSON(inputs.node-versions) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: '${{ matrix.node }}', cache: pnpm }
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm run --if-present typecheck
+      - name: Lint
+        run: pnpm run --if-present lint
+      - name: Format
+        run: pnpm run --if-present format:check
+      # The coverage gate when the repository has one, the plain suite otherwise.
+      - name: Test
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.['test:coverage'] ? 0 : 1)"; then
+            pnpm test:coverage
+          else
+            pnpm run --if-present test
+          fi
+      - name: Build
+        run: pnpm run --if-present build
+
+  specs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: pedronastasi/dev-standards
+          ref: ${{ inputs.standards-ref }}
+          path: .dev-standards
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      # Metadata rules and index freshness: docs/spec-metadata.md in dev-standards.
+      - name: Spec metadata and index
+        env:
+          SPECS: ${{ inputs.specs-dir }}
+          ADRS: ${{ inputs.adr-dir }}
+          TESTS: ${{ inputs.tests-dir }}
+          CITE: ${{ inputs.cite-pattern }}
+        run: |
+          if [ ! -f "$SPECS/000-constitution.md" ]; then
+            echo "No $SPECS/000-constitution.md; nothing to check."
+            exit 0
+          fi
+          node .dev-standards/plugins/sdlc/scripts/spec-index.mjs --check \
+            --specs "$SPECS" --adr "$ADRS" --tests "$TESTS" --cite "$CITE"
+
+  renovate-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # A bad Renovate config fails silently: the bot just stops opening PRs,
+      # which looks exactly like a repository with nothing to update.
+      - name: Validate Renovate config
+        run: |
+          if [ ! -f renovate.json ]; then echo "No renovate.json"; exit 0; fi
+          npx --yes --package renovate renovate-config-validator
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      # The gitleaks CLI rather than gitleaks-action: the action needs a paid
+      # licence on organisation repositories; the CLI does not. The release
+      # lookup is authenticated so a shared runner's anonymous rate limit
+      # cannot silently skip the scan.
+      - name: Install gitleaks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          GITLEAKS_VERSION=$(curl -sSf -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/gitleaks/gitleaks/releases/latest | grep -oP '"tag_name":\s*"v\K[^"]+' || true)
+          if [ -z "$GITLEAKS_VERSION" ]; then echo "::error::Could not resolve the latest gitleaks version"; exit 1; fi
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar xz
+          sudo mv gitleaks /usr/local/bin/
+      - name: Scan history for committed secrets
+        run: gitleaks git . --verbose --redact
+
+  codeql:
+    if: inputs.codeql
+    runs-on: ubuntu-latest
+    permissions: { security-events: write, contents: read }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with: { languages: javascript-typescript }
+      - uses: github/codeql-action/analyze@v4

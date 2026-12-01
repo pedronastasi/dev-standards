@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: '${{ matrix.node }}' }
+      - name: spec-index tests
+        run: node --test 'plugins/sdlc/scripts/*.test.mjs'
+      - name: Format
+        if: matrix.node == 24
+        run: npx --yes prettier@3 --check .
+      # Every repository extending the preset breaks if it is invalid.
+      - name: Validate Renovate preset
+        if: matrix.node == 24
+        run: npx --yes --package renovate renovate-config-validator default.json
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Install gitleaks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          GITLEAKS_VERSION=$(curl -sSf -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/gitleaks/gitleaks/releases/latest | grep -oP '"tag_name":\s*"v\K[^"]+' || true)
+          if [ -z "$GITLEAKS_VERSION" ]; then echo "::error::Could not resolve the latest gitleaks version"; exit 1; fi
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar xz
+          sudo mv gitleaks /usr/local/bin/
+      - name: Scan history for committed secrets
+        run: gitleaks git . --verbose --redact

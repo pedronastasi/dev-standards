@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "dev-standards",
+  "description": "Pedro Nastasi's shared development standards: spec, ADR, implementation and pull-request workflows for Claude Code.",
+  "owner": {
+    "name": "Pedro Nastasi"
+  },
+  "plugins": [
+    {
+      "name": "sdlc",
+      "description": "Spec-first workflow: interview-driven specs and ADRs, spec implementation in worktrees, pull requests with real verification numbers, and adopting the standard in a new repository.",
+      "source": "./plugins/sdlc",
+      "category": "development"
+    }
+  ]
+}

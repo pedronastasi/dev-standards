@@ -1,0 +1,47 @@
+name: Release Please (reusable)
+
+# Called from each repository's own .github/workflows/release.yml, which keeps
+# its publish or deploy jobs and gates them on `release_created`:
+#
+#   jobs:
+#     release:
+#       uses: pedronastasi/dev-standards/.github/workflows/release-please.yml@main
+#       permissions: { contents: write, pull-requests: write }
+#     deploy:
+#       needs: release
+#       if: needs.release.outputs.release_created == 'true'
+#
+# Kept apart from CI on purpose: CI runs on pull requests from forks with
+# `contents: read`; merging the two would hand it write access.
+#
+# On an organisation repository, release-please can only open its release PR
+# when Settings → Actions → General → "Allow GitHub Actions to create and
+# approve pull requests" is on.
+
+on:
+  workflow_call:
+    outputs:
+      release_created:
+        value: ${{ jobs.release-please.outputs.release_created }}
+      tag_name:
+        value: ${{ jobs.release-please.outputs.tag_name }}
+      version:
+        value: ${{ jobs.release-please.outputs.version }}
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      # No checkout: the action works through the API, not the worktree.
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
