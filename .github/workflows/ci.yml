@@ -23,10 +23,13 @@ jobs:
       - name: Format
         if: matrix.node == 24
         run: npx --yes prettier@3 --check .
-      # Every repository extending the preset breaks if it is invalid.
-      - name: Validate Renovate preset
+      # Every repository extending the preset breaks if it is invalid, and a bad
+      # repository config fails silently: the bot just stops opening PRs.
+      - name: Validate Renovate preset and config
         if: matrix.node == 24
-        run: npx --yes --package renovate renovate-config-validator default.json
+        run: |
+          npx --yes --package renovate renovate-config-validator default.json
+          npx --yes --package renovate renovate-config-validator
 
   secrets:
     runs-on: ubuntu-latest
