@@ -10,7 +10,9 @@ name: Node CI (reusable)
 #
 # Checks a repository does not have are skipped rather than failed: every
 # package script runs with --if-present, and the spec check runs only when the
-# repository has a constitution. Repository-specific checks (end-to-end
+# repository has a constitution. Semgrep runs Semgrep's open rules and fails
+# on any finding; a line reviewed as safe is marked with
+# `// nosemgrep: <rule id>` and the reason beside it. Repository-specific checks (end-to-end
 # tests, docs builds, Docker) stay as extra jobs in the caller's workflow.
 
 on:
@@ -37,6 +39,14 @@ on:
         description: CodeQL needs GitHub Advanced Security on private organisation repositories; set false there.
         type: boolean
         default: true
+      semgrep:
+        description: Scan the code with Semgrep's open rules. Free on private repositories too.
+        type: boolean
+        default: true
+      semgrep-rules:
+        description: Space-separated Semgrep rule packs or files.
+        type: string
+        default: 'p/javascript p/typescript p/react p/nodejs'
       standards-ref:
         description: Ref of pedronastasi/dev-standards whose spec-index script is run. Match the ref in `uses:`.
         type: string
@@ -133,6 +143,26 @@ jobs:
           sudo mv gitleaks /usr/local/bin/
       - name: Scan history for committed secrets
         run: gitleaks git . --verbose --redact
+
+  semgrep:
+    if: inputs.semgrep
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep:1.187.0
+    steps:
+      - uses: actions/checkout@v7
+      # The checkout belongs to another user than the container's; Semgrep
+      # lists the files to scan with git, which refuses such a directory.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # Rules only, no account and no upload: findings are in this log.
+      - name: Scan with Semgrep's open rules
+        env:
+          RULES: ${{ inputs.semgrep-rules }}
+        run: |
+          set -f
+          args=""
+          for rule in $RULES; do args="$args --config $rule"; done
+          semgrep scan --metrics off --error $args
 
   codeql:
     if: inputs.codeql
