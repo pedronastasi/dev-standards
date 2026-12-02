@@ -9,6 +9,7 @@ repositories had diverged by over a hundred lines within weeks.
 | [`sdlc` plugin](plugins/sdlc/)                  | Claude Code skills for specs, ADRs, implementing specs and opening PRs |
 | [Node CI](.github/workflows/node-ci.yml)        | A reusable workflow: checks, spec metadata, secrets, Semgrep, CodeQL   |
 | [Release](.github/workflows/release-please.yml) | A reusable release-please workflow                                     |
+| [Claude](.github/workflows/claude.yml)          | A reusable workflow: a review of each PR, and answers to `@claude`     |
 | [Renovate preset](default.json)                 | Shared dependency-update policy                                        |
 | [Spec metadata](docs/spec-metadata.md)          | The rules every `specs/` folder follows, enforced in CI                |
 
@@ -68,6 +69,22 @@ reason beside it, rather than switching the rule off; `semgrep-rules` changes
 the packs and `semgrep: false` skips the scan. For release-please to open release PRs there, switch on
 Settings → Actions → General → "Allow GitHub Actions to create and approve
 pull requests".
+
+### Claude in pull requests and issues
+
+The Claude workflow reviews a pull request once, when it opens or leaves
+draft, against the repository's own `CLAUDE.md`, constitution and specs. It
+leaves comments and never approves or blocks: its findings are advice, so it
+is not a required check. It skips drafts and pull requests from bots and
+forks. `@claude` in an issue, a pull request comment or a review asks it to
+answer or to push a fix to a branch. Only people with write access can
+trigger it.
+
+It needs the [Claude GitHub App](https://github.com/apps/claude) on the
+repository and a `CLAUDE_CODE_OAUTH_TOKEN` secret, made with
+`claude setup-token`, so runs count against that Claude subscription's usage
+limits rather than an API bill. `review: false` keeps the `@claude` answers
+and drops the automatic review.
 
 ## Changing the standard
 
