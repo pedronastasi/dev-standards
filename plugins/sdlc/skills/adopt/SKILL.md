@@ -75,6 +75,9 @@ Play the plan back as a list of files, then write them all without stopping.
    `node-versions` to every Node line `engines` admits and `codeql` per
    question 5. Move repository-specific checks from the old workflow into
    extra jobs there; delete the old workflow files it replaces.
+   Copy `templates/workflows/claude.yml` too, unchanged. It runs only once
+   the Claude GitHub App is installed and a `CLAUDE_CODE_OAUTH_TOKEN` secret
+   exists; tell the user both, since neither can be done from a branch.
 8. **Releases**: `.github/workflows/release.yml` from
    `templates/workflows/release.yml`, plus `release-please-config.json` and
    `.release-please-manifest.json` from `templates/`, with the current
