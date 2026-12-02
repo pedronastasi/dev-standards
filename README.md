@@ -7,7 +7,7 @@ repositories had diverged by over a hundred lines within weeks.
 | Part                                            | What it gives a repository                                             |
 | ----------------------------------------------- | ---------------------------------------------------------------------- |
 | [`sdlc` plugin](plugins/sdlc/)                  | Claude Code skills for specs, ADRs, implementing specs and opening PRs |
-| [Node CI](.github/workflows/node-ci.yml)        | A reusable workflow: checks, spec metadata, secrets, CodeQL            |
+| [Node CI](.github/workflows/node-ci.yml)        | A reusable workflow: checks, spec metadata, secrets, Semgrep, CodeQL   |
 | [Release](.github/workflows/release-please.yml) | A reusable release-please workflow                                     |
 | [Renovate preset](default.json)                 | Shared dependency-update policy                                        |
 | [Spec metadata](docs/spec-metadata.md)          | The rules every `specs/` folder follows, enforced in CI                |
@@ -61,7 +61,11 @@ jobs:
 ```
 
 Private repositories in an organisation without GitHub Advanced Security pass
-`codeql: false`. For release-please to open release PRs there, switch on
+`codeql: false`. Semgrep still runs there: its open rules for JavaScript,
+TypeScript, React and Node.js need no account, and any finding fails the
+build. A line reviewed as safe is marked `// nosemgrep: <rule id>` with the
+reason beside it, rather than switching the rule off; `semgrep-rules` changes
+the packs and `semgrep: false` skips the scan. For release-please to open release PRs there, switch on
 Settings → Actions → General → "Allow GitHub Actions to create and approve
 pull requests".
 

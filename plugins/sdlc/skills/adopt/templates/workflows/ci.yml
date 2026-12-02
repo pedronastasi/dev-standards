@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   # Typecheck, lint, format, tests, build, spec metadata, Renovate config,
-  # secrets and CodeQL: https://github.com/pedronastasi/dev-standards
+  # secrets, Semgrep and CodeQL: https://github.com/pedronastasi/dev-standards
   standard:
     uses: pedronastasi/dev-standards/.github/workflows/node-ci.yml@main
     permissions: { contents: read, security-events: write }
