@@ -144,3 +144,14 @@ test('the prompts carry the limit, the earlier review and the replies, each in i
   assert.match(first, /<description>\n\(none\)/);
   assert.doesNotMatch(first, /earlier_review|<reply/);
 });
+
+test('the workflow embeds this exact reviewer', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { embed, SCRIPT, WORKFLOW } = await import('./embed-review.mjs');
+  const workflow = readFileSync(WORKFLOW, 'utf8');
+  assert.equal(
+    embed(workflow, readFileSync(SCRIPT, 'utf8')),
+    workflow,
+    'run node .github/scripts/embed-review.mjs',
+  );
+});
