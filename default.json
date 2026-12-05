@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Shared Renovate preset. A repository extends it with \"github>pedronastasi/dev-standards\" and adds only its own packageRules, which are appended after these.",
-  "extends": ["config:recommended", ":semanticCommits"],
+  "extends": ["config:recommended", ":semanticCommits", "helpers:pinGitHubActionDigests"],
   "timezone": "Etc/UTC",
   "schedule": ["before 9am on monday"],
   "prConcurrentLimit": 5,
