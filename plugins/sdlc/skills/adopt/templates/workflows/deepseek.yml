@@ -1,7 +1,7 @@
 name: DeepSeek Review
 
 # A code review on every pull request, posted by DeepSeek
-# (deepseek-v4-flash by default):
+# (deepseek-v4-pro by default):
 # https://github.com/pedronastasi/dev-standards
 # Needs a DEEPSEEK_API_KEY secret in the repository, from
 # https://platform.deepseek.com.

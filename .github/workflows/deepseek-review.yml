@@ -10,7 +10,7 @@ name: DeepSeek Review (reusable)
 #         deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
 #
 # One job. `review` reads a pull request when it opens or receives a push and
-# posts a code review from DeepSeek (`deepseek-v4-flash` by default), via
+# posts a code review from DeepSeek (`deepseek-v4-pro` by default), via
 # hustcer/deepseek-review. It never approves or blocks, so it is not a required
 # check. It runs on the ordinary `pull_request` event, never
 # `pull_request_target`, so the repository's DEEPSEEK_API_KEY is never exposed
@@ -24,7 +24,7 @@ on:
       model:
         description: The DeepSeek model to review with.
         type: string
-        default: deepseek-v4-flash
+        default: deepseek-v4-pro
       base-url:
         description: DeepSeek API base URL; point at a compatible endpoint to use another provider.
         type: string
@@ -50,8 +50,50 @@ jobs:
     timeout-minutes: 20
     permissions: { contents: read, pull-requests: write }
     steps:
-      - uses: hustcer/deepseek-review@v1
+      # Pinned to the tag's commit, like every third-party action here: the job
+      # runs with the repository's DEEPSEEK_API_KEY.
+      - uses: hustcer/deepseek-review@15a228bf15e01ef1f4d195eab4febbd7809dd2ed # v1
         with:
           chat-token: ${{ secrets.deepseek-api-key }}
           model: ${{ inputs.model }}
           base-url: ${{ inputs.base-url }}
+          # The review prompt mirrors the standard the Claude reviewer used:
+          # review against the repository's CLAUDE.md conventions, constitution
+          # and specs, and report only what a reviewer must act on. The action
+          # receives only the diff, so the rules are stated here rather than
+          # read from the repository's files.
+          sys-prompt: |
+            You are a rigorous senior code reviewer. Review the diff with
+            maximum effort and thoroughness: no shallow pass. Examine every
+            changed line in its context, trace the logic and data flow, and
+            consider edge cases, failures, races and security before writing
+            anything.
+
+            The repository follows a shared development standard: a CLAUDE.md
+            with a ## Conventions table, a constitution
+            (specs/000-constitution.md) with clauses C1..Cn, numbered specs and
+            ADRs, and tests that cite the spec clause they enforce. Treat a
+            breach of those rules as a finding.
+
+            Report only what a reviewer must act on:
+            - Bugs: wrong behaviour, unhandled failures, races, security.
+            - Breaches of the constitution or of a spec the change touches;
+              name the clause or heading.
+            - Behaviour changed without its spec changing, or a spec's
+              Verification item with no test that proves it.
+            - Private data — real names, ID numbers, phone numbers, email
+              addresses, prices, keys or tokens — in code, fixtures, logs or
+              prose. Point at the line; never quote the value.
+            - A `## Why` that only restates the diff, or a Verification table
+              whose results are not real numbers.
+
+            Do not comment on what CI already checks (types, lint, formatting,
+            tests passing), on style the code already follows, or on matters of
+            taste.
+
+            Write in English. Output findings ranked by severity, each with a
+            file:line reference, then a one-line verdict. If you find nothing
+            to act on, say so in one line.
+          user-prompt: |
+            Review the following code changes against the standards above.
+            Be thorough and specific.
