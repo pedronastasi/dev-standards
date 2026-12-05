@@ -137,6 +137,17 @@ test('a misnamed spec file fails', () => {
   assert.match(run(files).problems.join('\n'), /notes\.md: not named NNN-kebab-case\.md/);
 });
 
+test('two specs with the same number fail', () => {
+  const files = withIndex({
+    ...clean,
+    'specs/002-gateway.md': '---\nstatus: specified\n---\n\n# 002 — Gateway\n',
+  });
+  assert.match(
+    run(files).problems.join('\n'),
+    /002 is the number of 2 specs: 002-gateway\.md, 002-import\.md/,
+  );
+});
+
 test('directories and the citation pattern are configurable', () => {
   const moved = {
     'docs/specs/000-constitution.md': CONSTITUTION,

@@ -213,6 +213,18 @@ export function check(repository, options) {
 
   for (const name of misnamed) problems.push(`${name}: not named NNN-kebab-case.md`);
 
+  // Two specs merged in parallel can take the same next number; a citation of
+  // that number would then name either, so the number must name one file.
+  const byNumber = new Map();
+  for (const { file } of specs) {
+    const number = file.slice(0, 3);
+    byNumber.set(number, [...(byNumber.get(number) ?? []), file]);
+  }
+  for (const [number, files] of byNumber) {
+    if (files.length > 1)
+      problems.push(`${number} is the number of ${files.length} specs: ${files.join(', ')}`);
+  }
+
   for (const { file, meta } of specs) {
     if (meta === null) {
       problems.push(`${file}: missing or unparseable frontmatter`);
