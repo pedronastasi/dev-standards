@@ -1,0 +1,57 @@
+name: DeepSeek Review (reusable)
+
+# Called from each repository's own .github/workflows/deepseek.yml:
+#
+#   jobs:
+#     review:
+#       uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@main
+#       permissions: { contents: read, pull-requests: write }
+#       secrets:
+#         deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
+#
+# One job. `review` reads a pull request when it opens or receives a push and
+# posts a code review from DeepSeek (`deepseek-v4-flash` by default), via
+# hustcer/deepseek-review. It never approves or blocks, so it is not a required
+# check. It runs on the ordinary `pull_request` event, never
+# `pull_request_target`, so the repository's DEEPSEEK_API_KEY is never exposed
+# to a fork; fork pull requests are skipped because GitHub does not give them
+# the secret. Needs a DEEPSEEK_API_KEY secret in the repository, from
+# https://platform.deepseek.com.
+
+on:
+  workflow_call:
+    inputs:
+      model:
+        description: The DeepSeek model to review with.
+        type: string
+        default: deepseek-v4-flash
+      base-url:
+        description: DeepSeek API base URL; point at a compatible endpoint to use another provider.
+        type: string
+        default: https://api.deepseek.com
+    secrets:
+      deepseek-api-key:
+        description: A DeepSeek API token from https://platform.deepseek.com.
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    # Same-repository pull requests only: GitHub never passes the repository
+    # secrets to a pull request from a fork, so there is no key to review with.
+    if: >-
+      github.event_name == 'pull_request' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.user.type != 'Bot' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read, pull-requests: write }
+    steps:
+      - uses: hustcer/deepseek-review@v1
+        with:
+          chat-token: ${{ secrets.deepseek-api-key }}
+          model: ${{ inputs.model }}
+          base-url: ${{ inputs.base-url }}

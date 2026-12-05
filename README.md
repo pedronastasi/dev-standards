@@ -4,14 +4,15 @@ The development standard shared by my repositories, in one place so it is
 installed rather than copied. Copies drift: the same skills copied into two
 repositories had diverged by over a hundred lines within weeks.
 
-| Part                                            | What it gives a repository                                             |
-| ----------------------------------------------- | ---------------------------------------------------------------------- |
-| [`sdlc` plugin](plugins/sdlc/)                  | Claude Code skills for specs, ADRs, implementing specs and opening PRs |
-| [Node CI](.github/workflows/node-ci.yml)        | A reusable workflow: checks, spec metadata, secrets, Semgrep, CodeQL   |
-| [Release](.github/workflows/release-please.yml) | A reusable release-please workflow                                     |
-| [Claude](.github/workflows/claude.yml)          | A reusable workflow: a review of each PR, and answers to `@claude`     |
-| [Renovate preset](default.json)                 | Shared dependency-update policy                                        |
-| [Spec metadata](docs/spec-metadata.md)          | The rules every `specs/` folder follows, enforced in CI                |
+| Part                                                     | What it gives a repository                                             |
+| -------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [`sdlc` plugin](plugins/sdlc/)                           | Claude Code skills for specs, ADRs, implementing specs and opening PRs |
+| [Node CI](.github/workflows/node-ci.yml)                 | A reusable workflow: checks, spec metadata, secrets, Semgrep, CodeQL   |
+| [Release](.github/workflows/release-please.yml)          | A reusable release-please workflow                                     |
+| [Claude](.github/workflows/claude.yml)                   | A reusable workflow: a review of each PR, and answers to `@claude`     |
+| [DeepSeek Review](.github/workflows/deepseek-review.yml) | A reusable workflow: a DeepSeek code review on every PR                |
+| [Renovate preset](default.json)                          | Shared dependency-update policy                                        |
+| [Spec metadata](docs/spec-metadata.md)                   | The rules every `specs/` folder follows, enforced in CI                |
 
 ## Install the plugin
 
@@ -85,6 +86,30 @@ repository and a `CLAUDE_CODE_OAUTH_TOKEN` secret, made with
 `claude setup-token`, so runs count against that Claude subscription's usage
 limits rather than an API bill. `review: false` keeps the `@claude` answers
 and drops the automatic review.
+
+### DeepSeek review in pull requests
+
+The DeepSeek Review workflow posts a code review on every pull request, driven
+by DeepSeek's `deepseek-v4-flash` model. It never approves or blocks: like the
+Claude review, its findings are advice, so it is not a required check. It
+skips drafts and pull requests from bots and forks. It needs a
+`DEEPSEEK_API_KEY` secret, made at
+[platform.deepseek.com](https://platform.deepseek.com), and bills DeepSeek's
+API directly rather than a subscription.
+
+```yaml
+# .github/workflows/deepseek.yml
+jobs:
+  review:
+    uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@main
+    permissions: { contents: read, pull-requests: write }
+    secrets:
+      deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
+```
+
+It runs on the ordinary `pull_request` event, never `pull_request_target`, so
+the API key is never exposed to a fork. `model` and `base-url` let a
+repository review with another DeepSeek model or a compatible endpoint.
 
 ## Changing the standard
 
