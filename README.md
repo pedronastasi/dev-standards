@@ -81,13 +81,16 @@ pull requests".
 
 ### DeepSeek review in pull requests
 
-The DeepSeek Review workflow posts a code review on every pull request, driven
-by DeepSeek's `deepseek-v4-pro` model. It reviews against the same standard
-the Claude reviewer used — the repository's `CLAUDE.md` conventions, its
-constitution and specs — with a high-effort prompt, and reports only what a
-reviewer must act on. It never approves or blocks: its
-findings are advice, so it is not a required check. It
-skips drafts and pull requests from bots and forks. It needs a
+The DeepSeek Review workflow keeps one short review on every pull request,
+driven by DeepSeek's `deepseek-v4-pro` model. It is a single comment, edited on
+each push rather than added again: the review reads its own earlier comment and
+the replies people wrote since, and drops a point that was answered or fixed.
+It lists at most `max-findings` points (5 by default), each one sentence with
+its file and line, and reports only bugs, breaches of the repository's
+`CLAUDE.md` conventions, constitution or specs, and private data, or says
+"No issues found." It never approves or blocks: its findings are advice, so it
+is not a required check. It skips drafts and pull requests from bots and forks.
+To answer a finding, reply in the pull request; the next push re-reads it. It needs a
 `DEEPSEEK_API_KEY` secret, made at
 [platform.deepseek.com](https://platform.deepseek.com), and bills DeepSeek's
 API directly rather than a subscription.
@@ -104,7 +107,10 @@ jobs:
 
 It runs on the ordinary `pull_request` event, never `pull_request_target`, so
 the API key is never exposed to a fork. `model` and `base-url` let a
-repository review with another DeepSeek model or a compatible endpoint.
+repository review with another DeepSeek model or a compatible endpoint, and
+`max-findings` changes the limit. The reviewer is
+[`.github/scripts/deepseek-review.mjs`](.github/scripts/deepseek-review.mjs),
+checked out at the same commit as the workflow, so a caller's pin fixes both.
 
 ## Changing the standard
 
