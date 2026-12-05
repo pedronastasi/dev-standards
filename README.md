@@ -81,14 +81,25 @@ pull requests".
 
 ### DeepSeek review in pull requests
 
-The DeepSeek Review workflow posts a code review on every pull request, driven
-by DeepSeek's `deepseek-v4-pro` model. It reviews against the same standard
-the Claude reviewer used — the repository's `CLAUDE.md` conventions, its
-constitution and specs — with a high-effort prompt, and reports only what a
-reviewer must act on. It never approves or blocks: its
-findings are advice, so it is not a required check. It
-skips drafts and pull requests from bots and forks. It needs a
-`DEEPSEEK_API_KEY` secret, made at
+The DeepSeek Review workflow reviews every pull request against the
+repository's own rules — its `CLAUDE.md` conventions, its constitution, and the
+specs and ADRs the PR cites — driven by DeepSeek's `deepseek-v4-pro` model, the
+way the Claude reviewer did. It reports only what a maintainer must act on:
+bugs, breaches of the constitution or a spec, private data, or a `## Why` or
+Verification table that does not hold up.
+
+**Blocking findings close the loop.** A finding whose severity is `critical` or
+`high` is posted as an inline comment on the changed line, and the `DeepSeek
+Review` check run fails while any remains. Mark that check required in branch
+protection, and the PR cannot merge until the blockers are fixed; a clean PR
+converges to a green check. `medium` and `low` findings stay in the summary
+comment. The review edits its one summary comment on each push and re-reads the
+replies, so a point that was answered or fixed is not raised again. It lists at
+most `max-findings` points (8 by default) and skips drafts and pull requests
+from bots and forks.
+
+To answer a finding, reply in the pull request; the next push re-reads it. It
+needs a `DEEPSEEK_API_KEY` secret, made at
 [platform.deepseek.com](https://platform.deepseek.com), and bills DeepSeek's
 API directly rather than a subscription.
 
@@ -97,14 +108,17 @@ API directly rather than a subscription.
 jobs:
   review:
     uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@main
-    permissions: { contents: read, pull-requests: write }
+    permissions: { contents: read, pull-requests: write, checks: write }
     secrets:
       deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
 ```
 
 It runs on the ordinary `pull_request` event, never `pull_request_target`, so
 the API key is never exposed to a fork. `model` and `base-url` let a
-repository review with another DeepSeek model or a compatible endpoint.
+repository review with another DeepSeek model or a compatible endpoint, and
+`max-findings` changes the limit. The reviewer is
+[`.github/scripts/deepseek-review.mjs`](.github/scripts/deepseek-review.mjs),
+embedded in the workflow, so a caller's pin fixes both.
 
 ## Changing the standard
 
