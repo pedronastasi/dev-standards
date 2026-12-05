@@ -43,8 +43,9 @@ jobs:
     timeout-minutes: 20
     permissions: { contents: read, pull-requests: write, id-token: write }
     steps:
+      # A review never pushes, so git gets no token at all.
       - uses: actions/checkout@v7
-        with: { fetch-depth: 1 }
+        with: { fetch-depth: 1, persist-credentials: false }
       # A strict tool list, not auto mode: a review reads and comments,
       # and runs nothing from the pull request.
       - uses: anthropics/claude-code-action@v1
@@ -87,12 +88,16 @@ jobs:
             --permission-mode default
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
 
+  # Bots are skipped by sender: a bot's own comment can quote `@claude`, as a
+  # review summary does when it explains this workflow, and would otherwise
+  # start a run that answers nobody.
   mention:
     if: >-
+      github.event.sender.type != 'Bot' && (
       (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
       (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
       (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude'))))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -102,8 +107,11 @@ jobs:
       id-token: write
       actions: read # CI results on pull requests
     steps:
+      # Without persist-credentials: false, checkout leaves the job's read-only
+      # GITHUB_TOKEN in git's credentials, where it wins over the Claude App
+      # token the action pushes with, and every push fails with a 403.
       - uses: actions/checkout@v7
-        with: { fetch-depth: 1 }
+        with: { fetch-depth: 1, persist-credentials: false }
       # Auto mode (the action's default): edits run, and anything else the
       # allow rules do not cover goes through Claude Code's safety review.
       # Claude pushes to a branch and links a pull request; a person opens it.
