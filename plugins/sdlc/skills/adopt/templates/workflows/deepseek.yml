@@ -1,10 +1,13 @@
 name: DeepSeek Review
 
-# One short code review on every pull request, by DeepSeek (deepseek-v4-pro
-# by default), kept in a single comment that is edited on each push:
+# One code review on every pull request, by DeepSeek (deepseek-v4-pro by
+# default), against the repository's own rules. Blocking findings (critical or
+# high) are posted inline and fail the `DeepSeek Review` check, so the PR
+# cannot merge until they are fixed:
 # https://github.com/pedronastasi/dev-standards
 # Needs a DEEPSEEK_API_KEY secret in the repository, from
-# https://platform.deepseek.com.
+# https://platform.deepseek.com, and the `DeepSeek Review` check marked
+# required in branch protection.
 
 on:
   pull_request:
@@ -22,6 +25,6 @@ permissions:
 jobs:
   review:
     uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@main
-    permissions: { contents: read, pull-requests: write }
+    permissions: { contents: read, pull-requests: write, checks: write }
     secrets:
       deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
