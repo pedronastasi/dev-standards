@@ -73,7 +73,10 @@ pull requests".
 ### DeepSeek review in pull requests
 
 The DeepSeek Review workflow posts a code review on every pull request, driven
-by DeepSeek's `deepseek-v4-flash` model. It never approves or blocks: its
+by DeepSeek's `deepseek-v4-flash` model. It reviews against the same standard
+the Claude reviewer used — the repository's `CLAUDE.md` conventions, its
+constitution and specs — with a high-effort prompt, and reports only what a
+reviewer must act on. It never approves or blocks: its
 findings are advice, so it is not a required check. It
 skips drafts and pull requests from bots and forks. It needs a
 `DEEPSEEK_API_KEY` secret, made at
