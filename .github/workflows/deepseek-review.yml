@@ -10,7 +10,7 @@ name: DeepSeek Review (reusable)
 #         deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
 #
 # One job. `review` reads a pull request when it opens or receives a push and
-# posts a code review from DeepSeek (`deepseek-v4-flash` by default), via
+# posts a code review from DeepSeek (`deepseek-v4-pro` by default), via
 # hustcer/deepseek-review. It never approves or blocks, so it is not a required
 # check. It runs on the ordinary `pull_request` event, never
 # `pull_request_target`, so the repository's DEEPSEEK_API_KEY is never exposed
@@ -24,7 +24,7 @@ on:
       model:
         description: The DeepSeek model to review with.
         type: string
-        default: deepseek-v4-flash
+        default: deepseek-v4-pro
       base-url:
         description: DeepSeek API base URL; point at a compatible endpoint to use another provider.
         type: string
