@@ -9,7 +9,6 @@ repositories had diverged by over a hundred lines within weeks.
 | [`sdlc` plugin](plugins/sdlc/)                           | Claude Code skills for specs, ADRs, implementing specs and opening PRs |
 | [Node CI](.github/workflows/node-ci.yml)                 | A reusable workflow: checks, spec metadata, secrets, Semgrep, CodeQL   |
 | [Release](.github/workflows/release-please.yml)          | A reusable release-please workflow                                     |
-| [Claude](.github/workflows/claude.yml)                   | A reusable workflow: a review of each PR, and answers to `@claude`     |
 | [DeepSeek Review](.github/workflows/deepseek-review.yml) | A reusable workflow: a DeepSeek code review on every PR                |
 | [Renovate preset](default.json)                          | Shared dependency-update policy                                        |
 | [Spec metadata](docs/spec-metadata.md)                   | The rules every `specs/` folder follows, enforced in CI                |
@@ -80,27 +79,14 @@ the packs and `semgrep: false` skips the scan. For release-please to open releas
 Settings → Actions → General → "Allow GitHub Actions to create and approve
 pull requests".
 
-### Claude in pull requests and issues
-
-The Claude workflow reviews a pull request once, when it opens or leaves
-draft, against the repository's own `CLAUDE.md`, constitution and specs. It
-leaves comments and never approves or blocks: its findings are advice, so it
-is not a required check. It skips drafts and pull requests from bots and
-forks. `@claude` in an issue, a pull request comment or a review asks it to
-answer or to push a fix to a branch. Only people with write access can
-trigger it.
-
-It needs the [Claude GitHub App](https://github.com/apps/claude) on the
-repository and a `CLAUDE_CODE_OAUTH_TOKEN` secret, made with
-`claude setup-token`, so runs count against that Claude subscription's usage
-limits rather than an API bill. `review: false` keeps the `@claude` answers
-and drops the automatic review.
-
 ### DeepSeek review in pull requests
 
 The DeepSeek Review workflow posts a code review on every pull request, driven
-by DeepSeek's `deepseek-v4-flash` model. It never approves or blocks: like the
-Claude review, its findings are advice, so it is not a required check. It
+by DeepSeek's `deepseek-v4-pro` model. It reviews against the same standard
+the Claude reviewer used — the repository's `CLAUDE.md` conventions, its
+constitution and specs — with a high-effort prompt, and reports only what a
+reviewer must act on. It never approves or blocks: its
+findings are advice, so it is not a required check. It
 skips drafts and pull requests from bots and forks. It needs a
 `DEEPSEEK_API_KEY` secret, made at
 [platform.deepseek.com](https://platform.deepseek.com), and bills DeepSeek's
