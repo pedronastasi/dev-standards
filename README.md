@@ -62,6 +62,15 @@ jobs:
 { "extends": ["github>pedronastasi/dev-standards"] }
 ```
 
+The preset pins every GitHub Action and reusable workflow to a full commit,
+with its version in a comment (`@<sha> # v4.2.0`). A tag such as `@v4` or a
+branch such as `@main` can be moved to different code, which then runs with
+the workflow's secrets; a pinned commit changes only through a Renovate pull
+request someone merges. That includes the `uses:` lines calling this
+repository's workflows, so a change here reaches a repository when its pin
+moves, not on the next run. A caller that passes `standards-ref` moves it
+in the same pull request, by hand if Renovate did not.
+
 Private repositories in an organisation without GitHub Advanced Security pass
 `codeql: false`. Semgrep still runs there: its open rules for JavaScript,
 TypeScript, React and Node.js need no account, and any finding fails the
