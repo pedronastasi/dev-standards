@@ -103,7 +103,8 @@ when the committed copy differs from what the generator produces.
 5. `superseded_by` is missing, or names no spec;
 6. a cited clause has no heading, or a cited ADR is missing or superseded;
 7. the committed index differs from the generated one;
-8. a markdown file in the specs folder is not named `NNN-kebab-case.md`.
+8. a markdown file in the specs folder is not named `NNN-kebab-case.md`;
+9. two spec files share a number.
 
 **What this does not prove.** A citing test shows that _something_ in the spec
 is enforced, not that _all_ of it is. A spec could gain three unbuilt sections
