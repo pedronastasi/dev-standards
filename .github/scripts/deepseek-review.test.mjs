@@ -9,11 +9,14 @@ import {
   extractCitations,
   findPrevious,
   gatherRepoContext,
+  hasEvidence,
   hunkRanges,
   isBlocking,
   joinPatches,
   onChangedLine,
   parseReview,
+  patchText,
+  renderContext,
   renderInline,
   renderSummary,
   resolveCitation,
@@ -322,6 +325,157 @@ test('the system prompt tells the model not to guess about third-party APIs', ()
   const prompt = systemPrompt(8);
   assert.match(prompt, /third-party API/);
   assert.match(prompt, /training data is not a reliable source/);
+});
+
+// The material a finding may quote: an invented spec and one changed file.
+const SPEC = 'specs/012-signed-links.md';
+const sources = new Map([
+  [SPEC, '## The signature\n\nThe token is sha256(key + id + expires),   in that order.'],
+  [
+    'src/sign.ts',
+    patchText(
+      '@@ -1,2 +1,3 @@\n const a = 1;\n+const token = hash(`${key}${id}${expires}`);\n-const old = 2;',
+    ),
+  ],
+]);
+
+test('patchText keeps the code of a patch without its markers', () => {
+  assert.equal(
+    patchText('@@ -1,2 +1,2 @@\n keep\n+added\n-removed\n\\ No newline at end of file'),
+    'keep\nadded\nremoved',
+  );
+});
+
+test('hasEvidence finds a quote in its source, spaces aside', () => {
+  assert.ok(
+    hasEvidence({ source: SPEC, quote: 'sha256(key + id + expires), in that order' }, sources),
+  );
+  assert.ok(
+    hasEvidence({ source: 'src/sign.ts', quote: 'hash(`${key}${id}${expires}`)' }, sources),
+  );
+});
+
+test('hasEvidence refuses outside knowledge, unknown sources, missing and tiny quotes', () => {
+  assert.ok(!hasEvidence({ source: 'outside', quote: 'Vendor docs say otherwise.' }, sources));
+  assert.ok(!hasEvidence({ source: 'specs/999-x.md', quote: 'sha256(key + id' }, sources));
+  assert.ok(!hasEvidence({ source: SPEC, quote: 'sha256(id + key + expires)' }, sources));
+  assert.ok(!hasEvidence({ source: SPEC, quote: 'token' }, sources));
+  assert.ok(!hasEvidence(undefined, sources));
+});
+
+test('parseReview downgrades a blocking finding that rests on outside knowledge', () => {
+  // The shape of the false positive on backend-Rossy-Project#126: a vendor's
+  // formula recalled from training data, contradicting the cited spec.
+  const answer = JSON.stringify({
+    findings: [
+      {
+        severity: 'high',
+        file: 'src/sign.ts',
+        line: 2,
+        problem: 'The vendor requires id + key + expires.',
+        fix: 'Swap the order.',
+        evidence: { source: 'outside', quote: 'The vendor requires id first.' },
+      },
+    ],
+  });
+  const [f] = parseReview(answer, 5, sources).findings;
+  assert.equal(f.severity, 'medium');
+  assert.equal(f.blocking, false);
+  assert.equal(f.downgraded, true);
+});
+
+test('parseReview keeps a blocking finding whose quote is in the material', () => {
+  const answer = JSON.stringify({
+    findings: [
+      {
+        severity: 'critical',
+        file: 'src/sign.ts',
+        line: 2,
+        problem: 'Breaks the spec.',
+        evidence: { source: SPEC, quote: 'The token is sha256(key + id + expires)' },
+      },
+      { severity: 'low', problem: 'A nit with no evidence.' },
+    ],
+  });
+  const [blocking, nit] = parseReview(answer, 5, sources).findings;
+  assert.equal(blocking.blocking, true);
+  assert.equal(blocking.source, SPEC);
+  assert.ok(!('downgraded' in blocking));
+  assert.equal(nit.severity, 'low');
+  assert.ok(!('downgraded' in nit));
+});
+
+test('renderSummary marks a downgraded finding and names what the review read', () => {
+  const body = renderSummary({
+    findings: [
+      {
+        severity: 'medium',
+        blocking: false,
+        file: 'a.ts',
+        problem: 'Guess.',
+        fix: '',
+        downgraded: true,
+      },
+    ],
+    verdict: 'v',
+    sha: 'abcdef0123',
+    model: 'm',
+    context: {
+      read: ['CLAUDE.md'],
+      cut: [SPEC],
+      left: ['docs/adr/0001-x.md'],
+      notFound: ['specs/099'],
+    },
+  });
+  assert.doesNotMatch(body, /### Blocking/);
+  assert.match(
+    body,
+    /Guess\. _\(Downgraded from blocking: its evidence is not in the material reviewed\.\)_/,
+  );
+  assert.match(
+    body,
+    /<sub>Read: `CLAUDE\.md`\. Cut to fit: `specs\/012-signed-links\.md`\. Left out to fit: `docs\/adr\/0001-x\.md`\. Cited but not found: `specs\/099`\.<\/sub>/,
+  );
+  assert.equal(renderContext({}), '');
+});
+
+test('gatherRepoContext resolves citations, reports what it read, cut, left out and missed', async () => {
+  const contents = {
+    'CLAUDE.md': 'c'.repeat(30),
+    'specs/012-signed-links.md': 's'.repeat(30),
+    'docs/adr/0001-x.md': 'a'.repeat(30),
+  };
+  const original = globalThis.fetch;
+  globalThis.fetch = async url => {
+    const path = decodeURIComponent(
+      new URL(url).pathname.replace(/^\/repos\/o\/r\/contents\//, ''),
+    );
+    if (path === 'specs') {
+      return new Response(JSON.stringify([{ type: 'file', path: 'specs/012-signed-links.md' }]));
+    }
+    if (path === 'docs/adr') return new Response('[]');
+    if (!(path in contents)) return new Response('', { status: 404 });
+    return new Response(
+      JSON.stringify({ type: 'file', content: Buffer.from(contents[path]).toString('base64') }),
+    );
+  };
+  let context;
+  try {
+    context = await gatherRepoContext(
+      'o/r',
+      'sha',
+      { title: 'T', body: 'Implements specs/012 V1, per docs/adr/0001-x.md and specs/099.' },
+      45,
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(context.read, ['CLAUDE.md']);
+  assert.deepEqual(context.cut, ['specs/012-signed-links.md']);
+  assert.deepEqual(context.left, ['docs/adr/0001-x.md']);
+  assert.deepEqual(context.notFound, ['specs/099']);
+  assert.equal(context.sources.get('specs/012-signed-links.md'), 's'.repeat(15));
+  assert.match(context.text, /<file path="CLAUDE\.md">/);
 });
 
 test('CHECK_NAME is the stable name branch protection requires', () => {
