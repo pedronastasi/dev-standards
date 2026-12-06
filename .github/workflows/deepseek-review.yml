@@ -11,7 +11,8 @@ name: DeepSeek Review (reusable)
 #
 # One job. `review` reads a pull request when it opens or receives a push and
 # reviews it against the repository's own rules — CLAUDE.md, its constitution,
-# and the specs and ADRs the PR cites — the way the Claude reviewer did.
+# and the specs and ADRs the PR cites — the way the Claude reviewer did. It
+# reviews at `high` reasoning effort, so the model thinks before it reports.
 # Blocking findings (severity critical or high) are posted as inline comments on
 # the changed lines, and a `DeepSeek Review` check run fails while any remain
 # open, so the review closes the loop: the PR is mergeable exactly when no
@@ -34,6 +35,12 @@ on:
         description: DeepSeek API base URL; point at a compatible endpoint to use another provider.
         type: string
         default: https://api.deepseek.com
+      reasoning-effort:
+        description: >-
+          `none`, `low`, `high` or `max`; passed to the model as reasoning_effort.
+          Leave empty to let the endpoint choose.
+        type: string
+        default: high
       max-findings:
         description: The most findings one review lists.
         type: number
@@ -74,6 +81,7 @@ jobs:
           DEEPSEEK_API_KEY: ${{ secrets.deepseek-api-key }}
           MODEL: ${{ inputs.model }}
           BASE_URL: ${{ inputs.base-url }}
+          REASONING_EFFORT: ${{ inputs.reasoning-effort }}
           MAX_FINDINGS: ${{ inputs.max-findings }}
         run: |
           node --input-type=module <<'REVIEWER'
@@ -393,13 +401,14 @@ jobs:
             return parts.join('\n\n');
           }
 
-          async function ask({ baseUrl, apiKey, model, system, user }) {
+          export async function ask({ baseUrl, apiKey, model, reasoningEffort, system, user }) {
             const request = json => ({
               model,
               messages: [
                 { role: 'system', content: system },
                 { role: 'user', content: user },
               ],
+              ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
               ...(json ? { temperature: 0, response_format: { type: 'json_object' } } : {}),
             });
             const send = body =>
@@ -432,6 +441,9 @@ jobs:
             const n = env.PR_NUMBER;
             const headSha = env.HEAD_SHA;
             const model = env.MODEL || 'deepseek-v4-pro';
+            // DeepSeek reasons at `high` by default; passing it explicitly keeps the
+            // review at that effort when a caller overrides the model or base-url.
+            const reasoningEffort = env.REASONING_EFFORT ?? 'high';
             const maxFindings = Number(env.MAX_FINDINGS) || 8;
 
             const pr = await github(`${repo}/pulls/${n}`);
@@ -458,6 +470,7 @@ jobs:
               baseUrl: env.BASE_URL || 'https://api.deepseek.com',
               apiKey: env.DEEPSEEK_API_KEY,
               model,
+              reasoningEffort,
               system: systemPrompt(maxFindings),
               user: userPrompt({
                 title: pr.title,
