@@ -664,6 +664,13 @@ jobs:
               if (text) rules.set(path, text);
             }
 
+            // A withheld file's paths, old and new: one renamed out of a private path
+            // carries private content to a path no pattern matches.
+            const withheld = new Set(
+              files.filter(f => f.private).flatMap(f => [f.filename, f.previous_filename].filter(Boolean)),
+            );
+            const hidden = path => withheld.has(path) || isPrivate(path, privatePaths);
+
             const docDirs = [...layout.specs, ...layout.adrs];
             const isDoc = path => docDirs.some(dir => path.startsWith(dir));
             const changed = files.filter(f => f.status !== 'removed');
@@ -686,7 +693,7 @@ jobs:
             // those are neither read nor reported as missing.
             const cite = async (cited, { fromCode = false } = {}) => {
               const resolved = await resolveCitation(cited, repo, ref, dirCache);
-              if (specs.has(resolved) || rules.has(resolved) || isPrivate(resolved, privatePaths)) return;
+              if (specs.has(resolved) || rules.has(resolved) || hidden(resolved)) return;
               if (fromCode && !(await listed(resolved))) return;
               if (specs.size >= maxCited) {
                 if (!left.includes(resolved)) left.push(resolved);
@@ -700,7 +707,7 @@ jobs:
               await cite(cited);
             for (const f of changed) {
               const name = f.filename.split('/').at(-1);
-              if (isDoc(f.filename) && /^\d{3,4}-/.test(name)) await cite(f.filename);
+              if (!f.private && isDoc(f.filename) && /^\d{3,4}-/.test(name)) await cite(f.filename);
             }
             for (const text of code.values())
               for (const cited of extractCitations(text, Infinity, layout))

@@ -731,6 +731,25 @@ test('a citation in code is followed only when its file exists, and never report
   assert.deepEqual(context.notFound, ['specs/097']);
 });
 
+test('a file renamed out of a private path is not read, as a changed spec or a citation', async () => {
+  const repo = { 'specs/050-moved.md': 'Tenant sales playbook, moved' };
+  const files = withholdPrivate(
+    [{ filename: 'specs/050-moved.md', previous_filename: 'config/prompt.md', status: 'renamed' }],
+    ['config/'],
+  );
+  const context = await withRepo(repo, () =>
+    gatherRepoContext(
+      'o/r',
+      'sha',
+      { title: 'T', body: 'Moves it to specs/050-moved.md, see specs/050' },
+      { files, privatePaths: ['config/'] },
+    ),
+  );
+  assert.doesNotMatch(context.text, /Tenant sales playbook/);
+  assert.deepEqual(context.read, []);
+  assert.deepEqual(context.notFound, []);
+});
+
 test('renderContext names the files withheld as private', () => {
   assert.equal(
     renderContext({ changed: 1, withheld: ['config/prompt.md'] }),
