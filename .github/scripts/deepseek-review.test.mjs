@@ -8,6 +8,7 @@ import {
   adrsOf,
   ask,
   collectReplies,
+  encodePath,
   evidenceSources,
   extractCitations,
   findPrevious,
@@ -492,6 +493,30 @@ test('extractCitations reads the layout folders, and not a shorter folder inside
   );
   assert.deepEqual(extractCitations('deploy/specs/004-a.md'), ['deploy/specs/004-a.md']);
   assert.deepEqual(extractCitations('docs/adr/0001-x.md'), ['docs/adr/0001-x.md']);
+});
+
+test('extractCitations drops a trailing dash, as in "specs/022-… § Verification"', () => {
+  assert.deepEqual(extractCitations('`specs/022-… § Verification`'), ['specs/022']);
+});
+
+test('encodePath escapes each segment, keeping the slashes', () => {
+  assert.equal(encodePath('src/a#b?c d.ts'), 'src/a%23b%3Fc%20d.ts');
+});
+
+test('gatherRepoContext reads a changed file whose name has # in it', async () => {
+  const repo = { 'src/a#b.ts': 'export const x = 1;' };
+  const context = await withRepo(repo, () =>
+    gatherRepoContext(
+      'o/r',
+      'sha',
+      { title: 'T', body: '' },
+      {
+        files: [{ filename: 'src/a#b.ts', status: 'added' }],
+      },
+    ),
+  );
+  assert.equal(context.changed, 1);
+  assert.equal(context.sources.get('src/a#b.ts'), repo['src/a#b.ts']);
 });
 
 test('adrsOf reads the adr list in a spec frontmatter', () => {

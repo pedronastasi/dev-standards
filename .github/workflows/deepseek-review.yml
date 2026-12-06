@@ -451,7 +451,7 @@ jobs:
             const seen = new Set();
             const out = [];
             const push = raw => {
-              const p = raw.replace(/[.,;:]+$/, '');
+              const p = raw.replace(/[-.,;:]+$/, '');
               if (p && !seen.has(p)) {
                 seen.add(p);
                 if (out.length < max) out.push(p);
@@ -494,10 +494,13 @@ jobs:
             return items;
           }
 
+          /** A repository path for a URL: each segment escaped, so `#` or `?` in a name is kept. */
+          export const encodePath = path => path.split('/').map(encodeURIComponent).join('/');
+
           /** One repository file at a ref, as text; '' when it does not exist. */
           async function readRepoFile(repo, path, ref) {
             const res = await fetch(
-              `${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(ref)}`,
+              `${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repo}/contents/${encodePath(path)}?ref=${encodeURIComponent(ref)}`,
               {
                 headers: {
                   Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
@@ -518,7 +521,7 @@ jobs:
           /** List file names in a directory at a ref; [] when it does not exist. */
           async function listRepoDir(repo, dir, ref) {
             const res = await fetch(
-              `${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repo}/contents/${dir}?ref=${encodeURIComponent(ref)}`,
+              `${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repo}/contents/${encodePath(dir)}?ref=${encodeURIComponent(ref)}`,
               {
                 headers: {
                   Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
