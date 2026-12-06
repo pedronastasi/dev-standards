@@ -81,7 +81,7 @@ jobs:
       # pin on this workflow pins it too. Its source and tests are
       # .github/scripts/deepseek-review.mjs; embed-review.mjs copies it in.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24 }
+        with: { node-version: 26 }
       - name: Review
         env:
           GITHUB_TOKEN: ${{ github.token }}
