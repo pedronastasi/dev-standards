@@ -110,7 +110,7 @@ jobs:
           ref: ${{ inputs.standards-ref }}
           path: .dev-standards
       - uses: actions/setup-node@v7
-        with: { node-version: 24 }
+        with: { node-version: 26 }
       # Metadata rules and index freshness: docs/spec-metadata.md in dev-standards.
       - name: Spec metadata and index
         env:
