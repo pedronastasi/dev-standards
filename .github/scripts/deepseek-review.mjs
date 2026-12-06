@@ -281,9 +281,15 @@ export function parsePrivatePaths(text) {
 const globToRegExp = glob =>
   new RegExp(
     `^${glob
-      .split(/(\*\*|\*)/)
+      .split(/(\*\*\/|\*\*|\*)/)
       .map(part =>
-        part === '**' ? '.*' : part === '*' ? '[^/]*' : part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'),
+        part === '**/'
+          ? '(?:.*/)?'
+          : part === '**'
+            ? '.*'
+            : part === '*'
+              ? '[^/]*'
+              : part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'),
       )
       .join('')}$`,
   );
@@ -572,9 +578,19 @@ export async function gatherRepoContext(
   }
 
   const specs = new Map();
-  const cite = async cited => {
+  /** Whether a file is in its folder's listing, which is cached, so a check costs no read. */
+  const listed = async path => {
+    const dir = path.replace(/\/[^/]+$/, '');
+    if (!dirCache.has(dir)) dirCache.set(dir, await listRepoDir(repo, dir, ref));
+    return dirCache.get(dir).includes(path);
+  };
+  // A citation found in code (a test's spec header, a fixture) is followed
+  // only when its file exists: code mentions paths that are not citations, and
+  // those are neither read nor reported as missing.
+  const cite = async (cited, { fromCode = false } = {}) => {
     const resolved = await resolveCitation(cited, repo, ref, dirCache);
     if (specs.has(resolved) || rules.has(resolved) || isPrivate(resolved, privatePaths)) return;
+    if (fromCode && !(await listed(resolved))) return;
     if (specs.size >= maxCited) {
       if (!left.includes(resolved)) left.push(resolved);
       return;
@@ -590,7 +606,8 @@ export async function gatherRepoContext(
     if (isDoc(f.filename) && /^\d{3,4}-/.test(name)) await cite(f.filename);
   }
   for (const text of code.values())
-    for (const cited of extractCitations(text, Infinity, layout)) await cite(cited);
+    for (const cited of extractCitations(text, Infinity, layout))
+      await cite(cited, { fromCode: true });
   for (const text of [...specs.values()]) {
     for (const number of adrsOf(text)) {
       let found = '';

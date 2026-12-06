@@ -657,6 +657,12 @@ test('isPrivate matches a folder, a file and a glob, and nothing near them', () 
   assert.ok(isPrivate('config', ['config']) && isPrivate('config/a', ['config']));
   assert.ok(isPrivate('top.secret.json', ['*.secret.json']));
   assert.ok(!isPrivate('a/top.secret.json', ['*.secret.json']));
+  // `**/` is zero or more folders, so it matches at the root too.
+  assert.ok(isPrivate('k.secret.json', PRIVATE));
+  assert.ok(isPrivate('config/a.json', ['config/**/*.json']));
+  assert.ok(isPrivate('config/x/y/a.json', ['config/**/*.json']));
+  assert.ok(!isPrivate('k.secret.json.txt', ['**/*.secret.json']));
+  assert.ok(isPrivate('anything/at/all', ['**']));
   assert.ok(!isPrivate('config/prompt.md', []));
 });
 
@@ -703,6 +709,26 @@ test('gatherRepoContext reads no private file, changed or cited', async () => {
   assert.doesNotMatch(context.text, /Tenant sales playbook|Private spec/);
   assert.equal(context.changed, 1);
   assert.deepEqual(context.read, ['CLAUDE.md']);
+});
+
+test('a citation in code is followed only when its file exists, and never reported missing', async () => {
+  const repo = {
+    'specs/012-real.md': '# 012',
+    'src/a.test.ts': '// specs/012-real.md\n// fixtures: specs/099-invented.md and specs/098\n',
+  };
+  const context = await withRepo(repo, () =>
+    gatherRepoContext(
+      'o/r',
+      'sha',
+      { title: 'T', body: 'specs/097' },
+      {
+        files: [{ filename: 'src/a.test.ts', status: 'modified' }],
+      },
+    ),
+  );
+  assert.deepEqual(context.read, ['specs/012-real.md']);
+  // Only the PR's own citation counts as missing.
+  assert.deepEqual(context.notFound, ['specs/097']);
 });
 
 test('renderContext names the files withheld as private', () => {
