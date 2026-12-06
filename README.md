@@ -83,10 +83,28 @@ pull requests".
 
 The DeepSeek Review workflow reviews every pull request against the
 repository's own rules — its `CLAUDE.md` conventions, its constitution, and the
-specs and ADRs the PR cites — driven by DeepSeek's `deepseek-v4-pro` model at
-`high` reasoning effort, the way the Claude reviewer did. It reports only what
-a maintainer must act on: bugs, breaches of the constitution or a spec, private
-data, or a `## Why` or Verification table that does not hold up.
+specs and ADRs the change cites or touches — driven by DeepSeek's
+`deepseek-v4-pro` model at `high` reasoning effort, the way the Claude reviewer
+did. It reports only what a maintainer must act on: bugs, breaches of the
+constitution or a spec, private data, or a `## Why` or Verification table that
+does not hold up.
+
+**What it reads.** Besides the diff, the review reads three layers, each with
+its own budget so one cannot crowd out another:
+
+- **Rules:** `CLAUDE.md`, and the constitution its Conventions table names.
+- **Specs and ADRs:** the ones the PR's title or body cites (a bare `specs/022`
+  is resolved to its file), the ones it changes, the ones its changed files
+  cite, and the ADRs those specs list in their `adr:` frontmatter. The folders
+  come from the Conventions table's `Specs` and `ADRs` rows.
+- **Code:** the current text of each changed file, lockfiles and binaries
+  aside.
+
+The summary comment ends with what it read, and what it cut, left out or could
+not find. A finding blocks only if it quotes that material word for word; one
+resting on what the model recalls of a library or a vendor's API is posted as
+non-blocking. So a spec that relies on a third-party contract should quote it,
+with its source and the date it was read.
 
 **Blocking findings close the loop.** A finding whose severity is `critical` or
 `high` is posted as an inline comment on the changed line, and the `DeepSeek
