@@ -264,6 +264,27 @@ export function joinPatches(files, maxChars) {
     : { diff, truncated: false };
 }
 
+/**
+ * What a finding may quote as evidence: the repo context files as sent, and of
+ * each changed file only the part of its patch that fit in the diff joinPatches
+ * sent. A file that is both keeps both texts.
+ */
+export function evidenceSources(contextSources, files, maxChars) {
+  const sources = new Map(contextSources);
+  let left = maxChars;
+  for (const f of files) {
+    if (left <= 0) break;
+    const header = `--- ${f.previous_filename ?? f.filename}\n+++ ${f.filename}\n`;
+    const patch = f.patch ?? '(no textual diff: binary or too large)';
+    const sent = f.patch ? f.patch.slice(0, Math.max(0, left - header.length)) : '';
+    left -= header.length + patch.length + 1;
+    if (!sent) continue;
+    const text = patchText(sent);
+    sources.set(f.filename, sources.has(f.filename) ? `${sources.get(f.filename)}\n${text}` : text);
+  }
+  return sources;
+}
+
 /** New-side line ranges of each file's hunks, so an inline comment lands on a changed line. */
 export function hunkRanges(files) {
   const map = new Map();
@@ -479,7 +500,8 @@ async function main() {
 
   const pr = await github(`${repo}/pulls/${n}`);
   const files = await all(`${repo}/pulls/${n}/files`);
-  const { diff, truncated } = joinPatches(files, Number(env.MAX_DIFF_CHARS) || 120_000);
+  const maxDiffChars = Number(env.MAX_DIFF_CHARS) || 120_000;
+  const { diff, truncated } = joinPatches(files, maxDiffChars);
   const context = await gatherRepoContext(
     env.GITHUB_REPOSITORY,
     headSha,
@@ -513,10 +535,7 @@ async function main() {
       replies,
     }),
   });
-  // What a finding may quote as evidence: the repo context as sent, and each
-  // changed file's patch.
-  const sources = new Map(context.sources);
-  for (const f of files) if (f.patch) sources.set(f.filename, patchText(f.patch));
+  const sources = evidenceSources(context.sources, files, maxDiffChars);
   const { findings, verdict } = parseReview(answer, maxFindings, sources);
   const summary = renderSummary({ findings, verdict, sha: headSha, model, truncated, context });
   const blocking = findings.filter(f => f.blocking);

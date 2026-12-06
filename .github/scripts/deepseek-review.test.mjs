@@ -6,6 +6,7 @@ import {
   BLOCKING,
   ask,
   collectReplies,
+  evidenceSources,
   extractCitations,
   findPrevious,
   gatherRepoContext,
@@ -476,6 +477,28 @@ test('gatherRepoContext resolves citations, reports what it read, cut, left out 
   assert.deepEqual(context.notFound, ['specs/099']);
   assert.equal(context.sources.get('specs/012-signed-links.md'), 's'.repeat(15));
   assert.match(context.text, /<file path="CLAUDE\.md">/);
+});
+
+test('evidenceSources keeps only the part of a patch the model was sent', () => {
+  const files = [
+    { filename: 'a.ts', patch: '@@ -1 +1,2 @@\n+seen line\n+unseen line' },
+    { filename: 'b.ts', patch: '@@ -1 +1 @@\n+never sent' },
+  ];
+  const { diff } = joinPatches(files, 45);
+  assert.match(diff, /seen line/);
+  assert.doesNotMatch(diff, /unseen/);
+  const sources = evidenceSources(new Map(), files, 45);
+  assert.ok(hasEvidence({ source: 'a.ts', quote: 'seen line' }, sources));
+  assert.ok(!hasEvidence({ source: 'a.ts', quote: 'unseen line' }, sources));
+  assert.ok(!sources.has('b.ts'));
+});
+
+test('evidenceSources keeps both texts of a file that is context and changed', () => {
+  const context = new Map([[SPEC, 'The whole spec as the model read it.']]);
+  const files = [{ filename: SPEC, patch: '@@ -1 +1 @@\n+A new line in the spec.' }];
+  const sources = evidenceSources(context, files, 10_000);
+  assert.ok(hasEvidence({ source: SPEC, quote: 'The whole spec as the model read it.' }, sources));
+  assert.ok(hasEvidence({ source: SPEC, quote: 'A new line in the spec.' }, sources));
 });
 
 test('CHECK_NAME is the stable name branch protection requires', () => {
