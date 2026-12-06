@@ -146,8 +146,12 @@ jobs:
 
           Never report: style, naming, formatting, anything CI already checks (types,
           lint, format, tests passing), suggestions or alternatives, praise, a summary of
-          the diff, or guesses about files you cannot see. If you are not sure a problem
-          is real, leave it out. An empty list is the right answer when nothing
+          the diff, or guesses about files you cannot see. Do not report findings about
+          the correctness of third-party API calls, cryptographic formulas or protocol
+          details unless the repository's own specs or documentation in <repo_context>
+          confirm they are wrong — your training data is not a reliable source for the
+          exact parameter order or format of a specific vendor's API. If you are not sure
+          a problem is real, leave it out. An empty list is the right answer when nothing
           qualifies.
 
           The input is in tags: <title>, <description>, <repo_context>, <diff>
@@ -370,6 +374,38 @@ jobs:
             return dl.ok ? dl.text() : '';
           }
 
+          /** List file names in a directory at a ref; [] when it does not exist. */
+          async function listRepoDir(repo, dir, ref) {
+            const res = await fetch(
+              `${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repo}/contents/${dir}?ref=${encodeURIComponent(ref)}`,
+              {
+                headers: {
+                  Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+                  Accept: 'application/vnd.github+json',
+                  'X-GitHub-Api-Version': '2022-11-28',
+                },
+              },
+            );
+            if (!res.ok) return [];
+            const data = await res.json();
+            return Array.isArray(data) ? data.filter(e => e.type === 'file').map(e => e.path) : [];
+          }
+
+          /**
+           * Resolve a citation to a real file path: when the citation has no extension
+           * (e.g. `specs/022` from "specs/022 V1"), list the directory and find the file
+           * whose name starts with the number and a dash. Returns the resolved path or
+           * the original if resolution fails.
+           */
+          export async function resolveCitation(cited, repo, ref, dirCache) {
+            if (/\.\w+$/.test(cited)) return cited;
+            const dir = cited.replace(/\/[^/]+$/, '');
+            const base = cited.split('/').at(-1);
+            if (!dirCache.has(dir)) dirCache.set(dir, await listRepoDir(repo, dir, ref));
+            const entries = dirCache.get(dir);
+            return entries.find(e => e.startsWith(`${dir}/${base}-`) || e === `${dir}/${base}.md`) ?? cited;
+          }
+
           /** The repository's own rules: CLAUDE.md, the constitution, and the specs/ADRs the PR cites. */
           export async function gatherRepoContext(repo, ref, pr, budget = 40_000) {
             const files = new Map();
@@ -381,10 +417,12 @@ jobs:
               const text = await readRepoFile(repo, path, ref);
               if (text) files.set(path, text);
             }
+            const dirCache = new Map();
             for (const cited of extractCitations(`${pr.title}\n${pr.body ?? ''}`)) {
-              if (!files.has(cited)) {
-                const text = await readRepoFile(repo, cited, ref);
-                if (text) files.set(cited, text);
+              const resolved = await resolveCitation(cited, repo, ref, dirCache);
+              if (!files.has(resolved)) {
+                const text = await readRepoFile(repo, resolved, ref);
+                if (text) files.set(resolved, text);
               }
             }
             const parts = [];

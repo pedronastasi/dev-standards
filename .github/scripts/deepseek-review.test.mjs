@@ -8,6 +8,7 @@ import {
   collectReplies,
   extractCitations,
   findPrevious,
+  gatherRepoContext,
   hunkRanges,
   isBlocking,
   joinPatches,
@@ -15,6 +16,7 @@ import {
   parseReview,
   renderInline,
   renderSummary,
+  resolveCitation,
   systemPrompt,
   userPrompt,
 } from './deepseek-review.mjs';
@@ -274,6 +276,52 @@ test('the workflow embeds this exact reviewer', async () => {
     workflow,
     'run node .github/scripts/embed-review.mjs',
   );
+});
+
+test('resolveCitation returns the path unchanged when it has an extension', async () => {
+  const dirCache = new Map();
+  const result = await resolveCitation('specs/022-bunny-video-links.md', 'o/r', 'main', dirCache);
+  assert.equal(result, 'specs/022-bunny-video-links.md');
+  assert.equal(dirCache.size, 0); // no directory listing needed
+});
+
+test('resolveCitation resolves a bare number to the matching file', async () => {
+  const dirCache = new Map();
+  dirCache.set('specs', [
+    'specs/000-constitution.md',
+    'specs/021-campus-login.md',
+    'specs/022-bunny-video-links.md',
+    'specs/README.md',
+  ]);
+  const result = await resolveCitation('specs/022', 'o/r', 'main', dirCache);
+  assert.equal(result, 'specs/022-bunny-video-links.md');
+});
+
+test('resolveCitation returns the original when no match is found', async () => {
+  const dirCache = new Map();
+  dirCache.set('specs', ['specs/000-constitution.md']);
+  const result = await resolveCitation('specs/099', 'o/r', 'main', dirCache);
+  assert.equal(result, 'specs/099');
+});
+
+test('resolveCitation resolves deploy/specs and docs/adr paths too', async () => {
+  const dirCache = new Map();
+  dirCache.set('deploy/specs', ['deploy/specs/004-prices.md']);
+  dirCache.set('docs/adr', ['docs/adr/0001-drizzle.md', 'docs/adr/0002-zod.md']);
+  assert.equal(
+    await resolveCitation('deploy/specs/004', 'o/r', 'main', dirCache),
+    'deploy/specs/004-prices.md',
+  );
+  assert.equal(
+    await resolveCitation('docs/adr/0002', 'o/r', 'main', dirCache),
+    'docs/adr/0002-zod.md',
+  );
+});
+
+test('the system prompt tells the model not to guess about third-party APIs', () => {
+  const prompt = systemPrompt(8);
+  assert.match(prompt, /third-party API/);
+  assert.match(prompt, /training data is not a reliable source/);
 });
 
 test('CHECK_NAME is the stable name branch protection requires', () => {
