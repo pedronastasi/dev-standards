@@ -106,6 +106,25 @@ resting on what the model recalls of a library or a vendor's API is posted as
 non-blocking. So a spec that relies on a third-party contract should quote it,
 with its source and the date it was read.
 
+**Private paths.** Content that must never reach the model, such as a tenant's
+config, is listed in the caller's `private-paths` input, one path per line:
+
+```yaml
+jobs:
+  review:
+    uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@<sha>
+    with:
+      private-paths: |
+        config/
+        evals/
+```
+
+A changed file under one of them is listed by name only: no diff, no full text.
+It is never read as a cited spec, and the summary names it as withheld. A
+folder ends in `/`, and a glob may use `*` (within a folder) and `**` (across
+folders). The PR's title, description and comments are still sent, so do not
+paste private content into them.
+
 **Blocking findings close the loop.** A finding whose severity is `critical` or
 `high` is posted as an inline comment on the changed line, and the `DeepSeek
 Review` check run fails while any remains. Mark that check required in branch

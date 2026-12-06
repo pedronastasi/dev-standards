@@ -75,7 +75,9 @@ a problem is real, leave it out. An empty list is the right answer when nothing
 qualifies.
 
 The input is in tags: <title>, <description>, <repo_context>, <diff>
-(truncated="true" when cut; review only what is shown), and possibly
+(truncated="true" when cut; review only what is shown; a file marked
+"(private: its content is withheld from review)" was changed but you cannot see
+it, so report nothing about its content), and possibly
 <earlier_review> and <reply> elements, the replies people wrote since your
 earlier review:
 - Keep an earlier finding only if the diff still has the problem.
@@ -173,7 +175,14 @@ export function parseReview(text, maxFindings, sources) {
 }
 
 /** One line naming what the review read, and what it could not. */
-export function renderContext({ read = [], changed = 0, cut = [], left = [], notFound = [] }) {
+export function renderContext({
+  read = [],
+  changed = 0,
+  cut = [],
+  left = [],
+  notFound = [],
+  withheld = [],
+}) {
   const list = paths => paths.map(p => `\`${p}\``).join(', ');
   const parts = [];
   const whole = changed ? `${changed} changed file${changed === 1 ? '' : 's'} in full` : '';
@@ -182,6 +191,7 @@ export function renderContext({ read = [], changed = 0, cut = [], left = [], not
   if (cut.length) parts.push(`Cut to fit: ${list(cut)}.`);
   if (left.length) parts.push(`Left out to fit: ${list(left)}.`);
   if (notFound.length) parts.push(`Cited but not found: ${list(notFound)}.`);
+  if (withheld.length) parts.push(`Private, withheld: ${list(withheld)}.`);
   return parts.join(' ');
 }
 
@@ -256,11 +266,63 @@ export function collectReplies(items, since, budget = 20_000) {
   return kept;
 }
 
+/**
+ * The caller's private paths, one per line or comma-separated: a folder
+ * (`config/`), a file (`config/prompt.md`) or a glob (`*.secret.json`, where
+ * `*` stays within a folder and `**` crosses folders).
+ */
+export function parsePrivatePaths(text) {
+  return String(text ?? '')
+    .split(/[\n,]/)
+    .map(p => p.trim())
+    .filter(p => p && !p.startsWith('#'));
+}
+
+const globToRegExp = glob =>
+  new RegExp(
+    `^${glob
+      .split(/(\*\*|\*)/)
+      .map(part =>
+        part === '**' ? '.*' : part === '*' ? '[^/]*' : part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'),
+      )
+      .join('')}$`,
+  );
+
+/** Whether a path is under one of the private paths. */
+export function isPrivate(path, privatePaths) {
+  return privatePaths.some(p =>
+    p.includes('*')
+      ? globToRegExp(p).test(path)
+      : p.endsWith('/')
+        ? path.startsWith(p)
+        : path === p || path.startsWith(`${p}/`),
+  );
+}
+
+/**
+ * The changed files with a private one's patch withheld: it is listed by name
+ * only, and marked so nothing reads it later.
+ */
+export function withholdPrivate(files, privatePaths) {
+  return files.map(f =>
+    isPrivate(f.filename, privatePaths) ||
+    (f.previous_filename && isPrivate(f.previous_filename, privatePaths))
+      ? { ...f, patch: undefined, private: true }
+      : f,
+  );
+}
+
+const PRIVATE_PATCH = '(private: its content is withheld from review)';
+
+/** What the diff shows for a file: its patch, or why there is none. */
+const shownPatch = f =>
+  f.private ? PRIVATE_PATCH : (f.patch ?? '(no textual diff: binary or too large)');
+
 /** The changed files' patches as one diff, cut at maxChars. */
 export function joinPatches(files, maxChars) {
   let diff = '';
   for (const f of files) {
-    const patch = f.patch ?? '(no textual diff: binary or too large)';
+    const patch = shownPatch(f);
     diff += `--- ${f.previous_filename ?? f.filename}\n+++ ${f.filename}\n${patch}\n`;
   }
   return diff.length > maxChars
@@ -279,7 +341,7 @@ export function evidenceSources(contextSources, files, maxChars) {
   for (const f of files) {
     if (left <= 0) break;
     const header = `--- ${f.previous_filename ?? f.filename}\n+++ ${f.filename}\n`;
-    const patch = f.patch ?? '(no textual diff: binary or too large)';
+    const patch = shownPatch(f);
     const sent = f.patch ? f.patch.slice(0, Math.max(0, left - header.length)) : '';
     left -= header.length + patch.length + 1;
     if (!sent) continue;
@@ -482,7 +544,7 @@ export async function gatherRepoContext(
   repo,
   ref,
   pr,
-  { files = [], budgets = BUDGETS, perFile = 20_000, maxCited = 12 } = {},
+  { files = [], budgets = BUDGETS, perFile = 20_000, maxCited = 12, privatePaths = [] } = {},
 ) {
   const read = path => readRepoFile(repo, path, ref);
   const dirCache = new Map();
@@ -504,7 +566,7 @@ export async function gatherRepoContext(
   const changed = files.filter(f => f.status !== 'removed');
   const code = new Map();
   for (const f of changed) {
-    if (isDoc(f.filename) || LOCKFILE.test(f.filename)) continue;
+    if (f.private || isDoc(f.filename) || LOCKFILE.test(f.filename)) continue;
     const text = await read(f.filename);
     if (text && !text.includes('\u0000')) code.set(f.filename, text);
   }
@@ -512,7 +574,7 @@ export async function gatherRepoContext(
   const specs = new Map();
   const cite = async cited => {
     const resolved = await resolveCitation(cited, repo, ref, dirCache);
-    if (specs.has(resolved) || rules.has(resolved)) return;
+    if (specs.has(resolved) || rules.has(resolved) || isPrivate(resolved, privatePaths)) return;
     if (specs.size >= maxCited) {
       if (!left.includes(resolved)) left.push(resolved);
       return;
@@ -625,10 +687,16 @@ async function main() {
   const maxFindings = Number(env.MAX_FINDINGS) || 8;
 
   const pr = await github(`${repo}/pulls/${n}`);
-  const files = await all(`${repo}/pulls/${n}/files`);
+  // A private file is listed by name only: its patch is withheld here, before
+  // anything that sends text to the model reads it.
+  const privatePaths = parsePrivatePaths(env.PRIVATE_PATHS);
+  const files = withholdPrivate(await all(`${repo}/pulls/${n}/files`), privatePaths);
   const maxDiffChars = Number(env.MAX_DIFF_CHARS) || 120_000;
   const { diff, truncated } = joinPatches(files, maxDiffChars);
-  const context = await gatherRepoContext(env.GITHUB_REPOSITORY, headSha, pr, { files });
+  const context = {
+    ...(await gatherRepoContext(env.GITHUB_REPOSITORY, headSha, pr, { files, privatePaths })),
+    withheld: files.filter(f => f.private).map(f => f.filename),
+  };
   const issueComments = await all(`${repo}/issues/${n}/comments`);
   const previous = findPrevious(issueComments);
   const replies = collectReplies(
