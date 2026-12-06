@@ -11,7 +11,8 @@ name: DeepSeek Review (reusable)
 #
 # One job. `review` reads a pull request when it opens or receives a push and
 # reviews it against the repository's own rules — CLAUDE.md, its constitution,
-# and the specs and ADRs the PR cites — the way the Claude reviewer did. It
+# and the specs and ADRs the change cites or touches — with each changed file
+# read in full, the way the Claude reviewer did. It
 # reviews at `high` reasoning effort, so the model thinks before it reports.
 # Blocking findings (severity critical or high) are posted as inline comments on
 # the changed lines, and a `DeepSeek Review` check run fails while any remain
@@ -123,8 +124,10 @@ jobs:
 
           Review against the repository's own rules, given below in <repo_context>: its
           CLAUDE.md conventions, its constitution (the C1, C2, ... clauses), and the
-          specs and ADRs it cites or touches. When you report a breach, name the clause,
-          spec heading or convention you are applying.
+          specs and ADRs the change cites or touches. When you report a breach, name the
+          clause, spec heading or convention you are applying. <repo_context> also holds
+          the current text of the changed files, marked changed="true" (a long one is
+          cut), so you can read the code around a hunk before judging it.
 
           Report only:
           - Bugs: wrong behaviour, unhandled failures, races, security holes.
@@ -258,10 +261,12 @@ jobs:
           }
 
           /** One line naming what the review read, and what it could not. */
-          export function renderContext({ read = [], cut = [], left = [], notFound = [] }) {
+          export function renderContext({ read = [], changed = 0, cut = [], left = [], notFound = [] }) {
             const list = paths => paths.map(p => `\`${p}\``).join(', ');
             const parts = [];
-            if (read.length) parts.push(`Read: ${list(read)}.`);
+            const whole = changed ? `${changed} changed file${changed === 1 ? '' : 's'} in full` : '';
+            const readList = [read.length ? list(read) : '', whole].filter(Boolean).join(', and ');
+            if (readList) parts.push(`Read: ${readList}.`);
             if (cut.length) parts.push(`Cut to fit: ${list(cut)}.`);
             if (left.length) parts.push(`Left out to fit: ${list(left)}.`);
             if (notFound.length) parts.push(`Cited but not found: ${list(notFound)}.`);
@@ -397,20 +402,71 @@ jobs:
             return list.some(({ start, end }) => line >= start && line <= end);
           }
 
-          /** Spec and ADR paths a pull request cites, as `specs/NNN-…` / `docs/adr/NNNN-…` plus bare `specs/NNN`. */
-          export function extractCitations(text, max = 8) {
+          /** Where specs, ADRs and constitutions live when CLAUDE.md does not say. */
+          export const DEFAULT_LAYOUT = {
+            specs: ['specs/', 'deploy/specs/'],
+            adrs: ['docs/adr/', 'adr/'],
+            constitutions: ['specs/000-constitution.md', 'deploy/specs/000-constitution.md'],
+          };
+
+          /**
+           * The folders the repository's CLAUDE.md Conventions table names (rows
+           * `Specs`, `ADRs`, `Constitution`), put before the defaults. A value of `none`
+           * is skipped.
+           */
+          export function layoutFrom(claudeMd) {
+            const layout = {
+              specs: [...DEFAULT_LAYOUT.specs],
+              adrs: [...DEFAULT_LAYOUT.adrs],
+              constitutions: [...DEFAULT_LAYOUT.constitutions],
+            };
+            const keys = { Specs: 'specs', ADRs: 'adrs', Constitution: 'constitutions' };
+            for (const line of String(claudeMd ?? '').split('\n')) {
+              const m = /^\|\s*(Specs|ADRs|Constitution)\s*\|\s*`([^`]+)`/.exec(line);
+              const value = m?.[2].trim();
+              if (!m || !value || value === 'none') continue;
+              const key = keys[m[1]];
+              const path = key === 'constitutions' ? value : value.replace(/\/*$/, '/');
+              if (!layout[key].includes(path)) layout[key].unshift(path);
+            }
+            return layout;
+          }
+
+          const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+          /** A regex for `<dir>NNN…` in any of the folders, longest folder first, not inside a longer path. */
+          function citationPattern(dirs, digits) {
+            const alternatives = [...dirs]
+              .sort((a, b) => b.length - a.length)
+              .map(escapeRegExp)
+              .join('|');
+            return new RegExp(`(?<![\\w/.-])(?:${alternatives})\\d{${digits}}[-\\w.]*`, 'g');
+          }
+
+          /**
+           * Spec and ADR paths a text cites: `specs/NNN-….md`, `docs/adr/NNNN-….md`, or
+           * bare `specs/NNN`, in the layout's folders. Capped and deduplicated.
+           */
+          export function extractCitations(text, max = 8, layout = DEFAULT_LAYOUT) {
             const seen = new Set();
             const out = [];
             const push = raw => {
-              const p = raw.replace(/[.,;:]+$/, '');
+              const p = raw.replace(/[-.,;:]+$/, '');
               if (p && !seen.has(p)) {
                 seen.add(p);
                 if (out.length < max) out.push(p);
               }
             };
-            for (const m of text.matchAll(/(?:specs|deploy\/specs)\/\d{3}[-\w.]*/g)) push(m[0]);
-            for (const m of text.matchAll(/(?:docs\/)?adr\/\d{4}[-\w.]*/g)) push(m[0]);
+            for (const m of text.matchAll(citationPattern(layout.specs, 3))) push(m[0]);
+            for (const m of text.matchAll(citationPattern(layout.adrs, 4))) push(m[0]);
             return out;
+          }
+
+          /** The ADR numbers a spec's frontmatter lists, as in `adr: [0001, 0007]`. */
+          export function adrsOf(spec) {
+            const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(String(spec ?? ''))?.[1] ?? '';
+            const list = /^adr:\s*\[([^\]]*)\]/m.exec(front)?.[1] ?? '';
+            return [...list.matchAll(/\d{4}/g)].map(m => m[0]);
           }
 
           async function github(path, { method = 'GET', body } = {}) {
@@ -438,10 +494,13 @@ jobs:
             return items;
           }
 
+          /** A repository path for a URL: each segment escaped, so `#` or `?` in a name is kept. */
+          export const encodePath = path => path.split('/').map(encodeURIComponent).join('/');
+
           /** One repository file at a ref, as text; '' when it does not exist. */
           async function readRepoFile(repo, path, ref) {
             const res = await fetch(
-              `${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repo}/contents/${path}?ref=${encodeURIComponent(ref)}`,
+              `${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repo}/contents/${encodePath(path)}?ref=${encodeURIComponent(ref)}`,
               {
                 headers: {
                   Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
@@ -462,7 +521,7 @@ jobs:
           /** List file names in a directory at a ref; [] when it does not exist. */
           async function listRepoDir(repo, dir, ref) {
             const res = await fetch(
-              `${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repo}/contents/${dir}?ref=${encodeURIComponent(ref)}`,
+              `${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repo}/contents/${encodePath(dir)}?ref=${encodeURIComponent(ref)}`,
               {
                 headers: {
                   Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
@@ -491,53 +550,121 @@ jobs:
             return entries.find(e => e.startsWith(`${dir}/${base}-`) || e === `${dir}/${base}.md`) ?? cited;
           }
 
+          /** How much of each layer <repo_context> carries, in characters. */
+          export const BUDGETS = { rules: 20_000, specs: 40_000, code: 60_000 };
+
+          /** Lockfiles are long, generated, and say nothing a reviewer can check. */
+          const LOCKFILE = /(^|\/)(pnpm-lock\.yaml|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock)$/;
+
           /**
-           * The repository's own rules: CLAUDE.md, the constitution, and the specs/ADRs
-           * the PR cites. Returns the text for <repo_context>, each file as sent (for the
-           * evidence check), and what was read, cut, left out or not found (for the
-           * summary).
+           * What the review reads besides the diff, in three layers, each with its own
+           * budget so one cannot crowd out another:
+           *   rules  CLAUDE.md and the constitutions its Conventions table names;
+           *   specs  the specs and ADRs the PR cites, the ones it changes, the ones its
+           *          changed files cite, and the ADRs those specs list in frontmatter;
+           *   code   the current text of each changed file, up to `perFile` each.
+           * Returns the text for <repo_context>, each file as sent (for the evidence
+           * check), and what was read, cut, left out or not found (for the summary).
            */
-          export async function gatherRepoContext(repo, ref, pr, budget = 40_000) {
-            const files = new Map();
-            for (const path of [
-              'CLAUDE.md',
-              'specs/000-constitution.md',
-              'deploy/specs/000-constitution.md',
-            ]) {
-              const text = await readRepoFile(repo, path, ref);
-              if (text) files.set(path, text);
-            }
+          export async function gatherRepoContext(
+            repo,
+            ref,
+            pr,
+            { files = [], budgets = BUDGETS, perFile = 20_000, maxCited = 12 } = {},
+          ) {
+            const read = path => readRepoFile(repo, path, ref);
             const dirCache = new Map();
             const notFound = [];
-            for (const cited of extractCitations(`${pr.title}\n${pr.body ?? ''}`)) {
+            const left = [];
+
+            const rules = new Map();
+            const claudeMd = await read('CLAUDE.md');
+            if (claudeMd) rules.set('CLAUDE.md', claudeMd);
+            const layout = layoutFrom(claudeMd);
+            for (const path of layout.constitutions) {
+              if (rules.has(path)) continue;
+              const text = await read(path);
+              if (text) rules.set(path, text);
+            }
+
+            const docDirs = [...layout.specs, ...layout.adrs];
+            const isDoc = path => docDirs.some(dir => path.startsWith(dir));
+            const changed = files.filter(f => f.status !== 'removed');
+            const code = new Map();
+            for (const f of changed) {
+              if (isDoc(f.filename) || LOCKFILE.test(f.filename)) continue;
+              const text = await read(f.filename);
+              if (text && !text.includes('\u0000')) code.set(f.filename, text);
+            }
+
+            const specs = new Map();
+            const cite = async cited => {
               const resolved = await resolveCitation(cited, repo, ref, dirCache);
-              if (!files.has(resolved)) {
-                const text = await readRepoFile(repo, resolved, ref);
-                if (text) files.set(resolved, text);
-                else notFound.push(cited);
+              if (specs.has(resolved) || rules.has(resolved)) return;
+              if (specs.size >= maxCited) {
+                if (!left.includes(resolved)) left.push(resolved);
+                return;
+              }
+              const text = await read(resolved);
+              if (text) specs.set(resolved, text);
+              else if (!notFound.includes(cited)) notFound.push(cited);
+            };
+            for (const cited of extractCitations(`${pr.title}\n${pr.body ?? ''}`, Infinity, layout))
+              await cite(cited);
+            for (const f of changed) {
+              const name = f.filename.split('/').at(-1);
+              if (isDoc(f.filename) && /^\d{3,4}-/.test(name)) await cite(f.filename);
+            }
+            for (const text of code.values())
+              for (const cited of extractCitations(text, Infinity, layout)) await cite(cited);
+            for (const text of [...specs.values()]) {
+              for (const number of adrsOf(text)) {
+                let found = '';
+                for (const dir of layout.adrs) {
+                  const resolved = await resolveCitation(`${dir}${number}`, repo, ref, dirCache);
+                  if (resolved !== `${dir}${number}`) {
+                    found = resolved;
+                    break;
+                  }
+                }
+                await cite(found || `${layout.adrs[0]}${number}`);
               }
             }
+
             const parts = [];
             const sources = new Map();
-            const read = [];
+            const readPaths = [];
             const cut = [];
-            const left = [];
-            let used = 0;
-            for (const [path, text] of files) {
-              if (used >= budget) {
-                left.push(path);
-                continue;
+            let changedRead = 0;
+            const pack = (layer, budget, isCode) => {
+              let used = 0;
+              for (const [path, text] of layer) {
+                if (used >= budget) {
+                  left.push(path);
+                  continue;
+                }
+                let body = isCode ? text.slice(0, perFile) : text;
+                if (used + body.length > budget) body = body.slice(0, budget - used);
+                parts.push(`<file path="${path}"${isCode ? ' changed="true"' : ''}>\n${body}\n</file>`);
+                sources.set(path, body);
+                used += body.length;
+                if (body.length < text.length) cut.push(path);
+                else if (isCode) changedRead++;
+                else readPaths.push(path);
               }
-              let body = text;
-              if (used + body.length > budget) {
-                body = body.slice(0, budget - used);
-                cut.push(path);
-              } else read.push(path);
-              parts.push(`<file path="${path}">\n${body}\n</file>`);
-              sources.set(path, body);
-              used += body.length;
-            }
-            return { text: parts.join('\n\n'), sources, read, cut, left, notFound };
+            };
+            pack(rules, budgets.rules, false);
+            pack(specs, budgets.specs, false);
+            pack(code, budgets.code, true);
+            return {
+              text: parts.join('\n\n'),
+              sources,
+              read: readPaths,
+              changed: changedRead,
+              cut,
+              left,
+              notFound,
+            };
           }
 
           export async function ask({ baseUrl, apiKey, model, reasoningEffort, system, user }) {
@@ -589,12 +716,7 @@ jobs:
             const files = await all(`${repo}/pulls/${n}/files`);
             const maxDiffChars = Number(env.MAX_DIFF_CHARS) || 120_000;
             const { diff, truncated } = joinPatches(files, maxDiffChars);
-            const context = await gatherRepoContext(
-              env.GITHUB_REPOSITORY,
-              headSha,
-              pr,
-              Number(env.MAX_CONTEXT_CHARS) || 40_000,
-            );
+            const context = await gatherRepoContext(env.GITHUB_REPOSITORY, headSha, pr, { files });
             const issueComments = await all(`${repo}/issues/${n}/comments`);
             const previous = findPrevious(issueComments);
             const replies = collectReplies(
