@@ -750,6 +750,24 @@ test('a file renamed out of a private path is not read, as a changed spec or a c
   assert.deepEqual(context.notFound, []);
 });
 
+test('a private CLAUDE.md or constitution is never sent, though its table still gives the folders', async () => {
+  const repo = {
+    'CLAUDE.md': `Private rules\n${CLAUDE_MD}`,
+    'docs/specs/000-constitution.md': 'Private constitution',
+    'docs/specs/012-a.md': '# 012',
+  };
+  const context = await withRepo(repo, () =>
+    gatherRepoContext(
+      'o/r',
+      'sha',
+      { title: 'T', body: 'docs/specs/012' },
+      { privatePaths: ['CLAUDE.md', 'docs/specs/000-constitution.md'] },
+    ),
+  );
+  assert.doesNotMatch(context.text, /Private rules|Private constitution/);
+  assert.deepEqual(context.read, ['docs/specs/012-a.md']);
+});
+
 test('renderContext names the files withheld as private', () => {
   assert.equal(
     renderContext({ changed: 1, withheld: ['config/prompt.md'] }),

@@ -557,22 +557,24 @@ export async function gatherRepoContext(
   const notFound = [];
   const left = [];
 
-  const rules = new Map();
-  const claudeMd = await read('CLAUDE.md');
-  if (claudeMd) rules.set('CLAUDE.md', claudeMd);
-  const layout = layoutFrom(claudeMd);
-  for (const path of layout.constitutions) {
-    if (rules.has(path)) continue;
-    const text = await read(path);
-    if (text) rules.set(path, text);
-  }
-
   // A withheld file's paths, old and new: one renamed out of a private path
   // carries private content to a path no pattern matches.
   const withheld = new Set(
     files.filter(f => f.private).flatMap(f => [f.filename, f.previous_filename].filter(Boolean)),
   );
   const hidden = path => withheld.has(path) || isPrivate(path, privatePaths);
+
+  // A private CLAUDE.md still gives the folders from its Conventions table:
+  // that is read here, and its text is never sent.
+  const rules = new Map();
+  const claudeMd = await read('CLAUDE.md');
+  if (claudeMd && !hidden('CLAUDE.md')) rules.set('CLAUDE.md', claudeMd);
+  const layout = layoutFrom(claudeMd);
+  for (const path of layout.constitutions) {
+    if (rules.has(path) || hidden(path)) continue;
+    const text = await read(path);
+    if (text) rules.set(path, text);
+  }
 
   const docDirs = [...layout.specs, ...layout.adrs];
   const isDoc = path => docDirs.some(dir => path.startsWith(dir));
