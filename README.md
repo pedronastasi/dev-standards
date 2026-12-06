@@ -83,10 +83,10 @@ pull requests".
 
 The DeepSeek Review workflow reviews every pull request against the
 repository's own rules — its `CLAUDE.md` conventions, its constitution, and the
-specs and ADRs the PR cites — driven by DeepSeek's `deepseek-v4-pro` model, the
-way the Claude reviewer did. It reports only what a maintainer must act on:
-bugs, breaches of the constitution or a spec, private data, or a `## Why` or
-Verification table that does not hold up.
+specs and ADRs the PR cites — driven by DeepSeek's `deepseek-v4-pro` model at
+`high` reasoning effort, the way the Claude reviewer did. It reports only what
+a maintainer must act on: bugs, breaches of the constitution or a spec, private
+data, or a `## Why` or Verification table that does not hold up.
 
 **Blocking findings close the loop.** A finding whose severity is `critical` or
 `high` is posted as an inline comment on the changed line, and the `DeepSeek
@@ -115,7 +115,8 @@ jobs:
 
 It runs on the ordinary `pull_request` event, never `pull_request_target`, so
 the API key is never exposed to a fork. `model` and `base-url` let a
-repository review with another DeepSeek model or a compatible endpoint, and
+repository review with another DeepSeek model or a compatible endpoint,
+`reasoning-effort` chooses `low`, `high` (the default) or `max` thinking, and
 `max-findings` changes the limit. The reviewer is
 [`.github/scripts/deepseek-review.mjs`](.github/scripts/deepseek-review.mjs),
 embedded in the workflow, so a caller's pin fixes both.

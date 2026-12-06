@@ -314,13 +314,14 @@ export async function gatherRepoContext(repo, ref, pr, budget = 40_000) {
   return parts.join('\n\n');
 }
 
-async function ask({ baseUrl, apiKey, model, system, user }) {
+export async function ask({ baseUrl, apiKey, model, reasoningEffort, system, user }) {
   const request = json => ({
     model,
     messages: [
       { role: 'system', content: system },
       { role: 'user', content: user },
     ],
+    ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
     ...(json ? { temperature: 0, response_format: { type: 'json_object' } } : {}),
   });
   const send = body =>
@@ -353,6 +354,9 @@ async function main() {
   const n = env.PR_NUMBER;
   const headSha = env.HEAD_SHA;
   const model = env.MODEL || 'deepseek-v4-pro';
+  // DeepSeek reasons at `high` by default; passing it explicitly keeps the
+  // review at that effort when a caller overrides the model or base-url.
+  const reasoningEffort = env.REASONING_EFFORT ?? 'high';
   const maxFindings = Number(env.MAX_FINDINGS) || 8;
 
   const pr = await github(`${repo}/pulls/${n}`);
@@ -379,6 +383,7 @@ async function main() {
     baseUrl: env.BASE_URL || 'https://api.deepseek.com',
     apiKey: env.DEEPSEEK_API_KEY,
     model,
+    reasoningEffort,
     system: systemPrompt(maxFindings),
     user: userPrompt({
       title: pr.title,
