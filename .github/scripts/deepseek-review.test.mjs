@@ -15,10 +15,12 @@ import {
   gatherRepoContext,
   hasEvidence,
   hunkRanges,
+  isPrivate,
   isBlocking,
   joinPatches,
   layoutFrom,
   onChangedLine,
+  parsePrivatePaths,
   parseReview,
   patchText,
   renderContext,
@@ -27,6 +29,7 @@ import {
   resolveCitation,
   systemPrompt,
   userPrompt,
+  withholdPrivate,
 } from './deepseek-review.mjs';
 
 const finding = (severity, problem, extra = {}) => ({
@@ -631,6 +634,149 @@ test('evidenceSources keeps both texts of a file that is context and changed', (
   const sources = evidenceSources(context, files, 10_000);
   assert.ok(hasEvidence({ source: SPEC, quote: 'The whole spec as the model read it.' }, sources));
   assert.ok(hasEvidence({ source: SPEC, quote: 'A new line in the spec.' }, sources));
+});
+
+const PRIVATE = parsePrivatePaths('config/\nevals/ , docs/x.md\n# a note\n**/*.secret.json');
+
+test('parsePrivatePaths reads lines or commas, skipping blanks and notes', () => {
+  assert.deepEqual(PRIVATE, ['config/', 'evals/', 'docs/x.md', '**/*.secret.json']);
+  assert.deepEqual(parsePrivatePaths(''), []);
+  assert.deepEqual(parsePrivatePaths(undefined), []);
+});
+
+test('isPrivate matches a folder, a file and a glob, and nothing near them', () => {
+  for (const path of [
+    'config/prompt.md',
+    'evals/rossy/cases.jsonl',
+    'docs/x.md',
+    'a/b/k.secret.json',
+  ])
+    assert.ok(isPrivate(path, PRIVATE), path);
+  for (const path of ['configx/a.json', 'src/config/a.ts', 'docs/x.md.bak', 'k.secret.json.txt'])
+    assert.ok(!isPrivate(path, PRIVATE), path);
+  assert.ok(isPrivate('config', ['config']) && isPrivate('config/a', ['config']));
+  assert.ok(isPrivate('top.secret.json', ['*.secret.json']));
+  assert.ok(!isPrivate('a/top.secret.json', ['*.secret.json']));
+  // `**/` is zero or more folders, so it matches at the root too.
+  assert.ok(isPrivate('k.secret.json', PRIVATE));
+  assert.ok(isPrivate('config/a.json', ['config/**/*.json']));
+  assert.ok(isPrivate('config/x/y/a.json', ['config/**/*.json']));
+  assert.ok(!isPrivate('k.secret.json.txt', ['**/*.secret.json']));
+  assert.ok(isPrivate('anything/at/all', ['**']));
+  assert.ok(!isPrivate('config/prompt.md', []));
+});
+
+test('a private file is listed by name only: no patch in the diff, none as evidence', () => {
+  const files = withholdPrivate(
+    [
+      { filename: 'config/prompt.md', patch: '@@ -1 +1 @@\n+Tenant sales playbook' },
+      { filename: 'src/a.ts', patch: '@@ -1 +1 @@\n+export const a = 1;' },
+      { filename: 'moved.md', previous_filename: 'config/old.md', patch: '@@ -1 +1 @@\n+Old' },
+    ],
+    PRIVATE,
+  );
+  const { diff } = joinPatches(files, 10_000);
+  assert.match(diff, /\+\+\+ config\/prompt\.md\n\(private: its content is withheld from review\)/);
+  assert.doesNotMatch(diff, /Tenant sales playbook|\+Old/);
+  assert.match(diff, /export const a = 1/);
+  const sources = evidenceSources(new Map(), files, 10_000);
+  assert.deepEqual([...sources.keys()], ['src/a.ts']);
+  assert.ok(!hunkRanges(files).get('config/prompt.md').length);
+});
+
+test('gatherRepoContext reads no private file, changed or cited', async () => {
+  const repo = {
+    'CLAUDE.md': 'rules',
+    'config/prompt.md': 'Tenant sales playbook',
+    'config/specs/001-x.md': 'Private spec',
+    'src/a.ts': '// config/specs/001-x.md\nexport const a = 1;',
+  };
+  const files = withholdPrivate(
+    [
+      { filename: 'config/prompt.md', status: 'modified' },
+      { filename: 'src/a.ts', status: 'modified' },
+    ],
+    ['config/'],
+  );
+  const context = await withRepo(repo, () =>
+    gatherRepoContext(
+      'o/r',
+      'sha',
+      { title: 'T', body: 'See config/specs/001-x.md' },
+      { files, privatePaths: ['config/'] },
+    ),
+  );
+  assert.doesNotMatch(context.text, /Tenant sales playbook|Private spec/);
+  assert.equal(context.changed, 1);
+  assert.deepEqual(context.read, ['CLAUDE.md']);
+});
+
+test('a citation in code is followed only when its file exists, and never reported missing', async () => {
+  const repo = {
+    'specs/012-real.md': '# 012',
+    'src/a.test.ts': '// specs/012-real.md\n// fixtures: specs/099-invented.md and specs/098\n',
+  };
+  const context = await withRepo(repo, () =>
+    gatherRepoContext(
+      'o/r',
+      'sha',
+      { title: 'T', body: 'specs/097' },
+      {
+        files: [{ filename: 'src/a.test.ts', status: 'modified' }],
+      },
+    ),
+  );
+  assert.deepEqual(context.read, ['specs/012-real.md']);
+  // Only the PR's own citation counts as missing.
+  assert.deepEqual(context.notFound, ['specs/097']);
+});
+
+test('a file renamed out of a private path is not read, as a changed spec or a citation', async () => {
+  const repo = { 'specs/050-moved.md': 'Tenant sales playbook, moved' };
+  const files = withholdPrivate(
+    [{ filename: 'specs/050-moved.md', previous_filename: 'config/prompt.md', status: 'renamed' }],
+    ['config/'],
+  );
+  const context = await withRepo(repo, () =>
+    gatherRepoContext(
+      'o/r',
+      'sha',
+      { title: 'T', body: 'Moves it to specs/050-moved.md, see specs/050' },
+      { files, privatePaths: ['config/'] },
+    ),
+  );
+  assert.doesNotMatch(context.text, /Tenant sales playbook/);
+  assert.deepEqual(context.read, []);
+  assert.deepEqual(context.notFound, []);
+});
+
+test('a private CLAUDE.md or constitution is never sent, though its table still gives the folders', async () => {
+  const repo = {
+    'CLAUDE.md': `Private rules\n${CLAUDE_MD}`,
+    'docs/specs/000-constitution.md': 'Private constitution',
+    'docs/specs/012-a.md': '# 012',
+  };
+  const context = await withRepo(repo, () =>
+    gatherRepoContext(
+      'o/r',
+      'sha',
+      { title: 'T', body: 'docs/specs/012' },
+      { privatePaths: ['CLAUDE.md', 'docs/specs/000-constitution.md'] },
+    ),
+  );
+  assert.doesNotMatch(context.text, /Private rules|Private constitution/);
+  assert.deepEqual(context.read, ['docs/specs/012-a.md']);
+});
+
+test('renderContext names the files withheld as private', () => {
+  assert.equal(
+    renderContext({ changed: 1, withheld: ['config/prompt.md'] }),
+    'Read: 1 changed file in full. Private, withheld: `config/prompt.md`.',
+  );
+});
+
+test('the prompt tells the model it cannot see a private file', () => {
+  assert.match(systemPrompt(8), /private: its content is withheld from review/);
 });
 
 test('CHECK_NAME is the stable name branch protection requires', () => {
