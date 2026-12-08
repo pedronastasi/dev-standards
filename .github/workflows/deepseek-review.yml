@@ -887,13 +887,10 @@ jobs:
               }
             }
 
-            // The summary, edited in place.
-            if (previous)
-              await github(`${repo}/issues/comments/${previous.id}`, {
-                method: 'PATCH',
-                body: { body: summary },
-              });
-            else await github(`${repo}/issues/${n}/comments`, { method: 'POST', body: { body: summary } });
+            // The summary, as a new comment on every review: never an edit of the earlier one,
+            // since an agent watching the pull request is notified of new comments but not of
+            // edits. The next review reads the last of them as its earlier review.
+            await github(`${repo}/issues/${n}/comments`, { method: 'POST', body: { body: summary } });
 
             // The check run closes the loop: it is green when nothing blocks the merge.
             const conclusion = blocking.length ? 'failure' : 'success';

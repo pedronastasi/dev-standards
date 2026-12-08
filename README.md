@@ -130,7 +130,8 @@ paste private content into them.
 Review` check run fails while any remains. Mark that check required in branch
 protection, and the PR cannot merge until the blockers are fixed; a clean PR
 converges to a green check. `medium` and `low` findings stay in the summary
-comment. The review edits its one summary comment on each push and re-reads the
+comment. The review posts a new summary comment on each push, never editing an
+earlier one, so a watcher is notified of every review; it re-reads the
 replies, so a point that was answered or fixed is not raised again. It lists at
 most `max-findings` points (8 by default) and skips drafts and pull requests
 from bots and forks.
