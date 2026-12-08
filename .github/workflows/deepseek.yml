@@ -1,6 +1,6 @@
 name: DeepSeek Review
 
-# One code review on every pull request, by DeepSeek (deepseek-v4-pro at high
+# One code review on every pull request, by DeepSeek (deepseek-flash at high
 # reasoning effort by default), against the repository's own rules. Blocking
 # findings (critical or high) are posted inline and fail the `DeepSeek Review`
 # check, so the PR cannot merge until they are fixed:

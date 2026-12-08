@@ -84,7 +84,7 @@ pull requests".
 The DeepSeek Review workflow reviews every pull request against the
 repository's own rules — its `CLAUDE.md` conventions, its constitution, and the
 specs and ADRs the change cites or touches — driven by DeepSeek's
-`deepseek-v4-pro` model at `high` reasoning effort, the way the Claude reviewer
+`deepseek-flash` model (V4.1 Flash) at `high` reasoning effort, the way the Claude reviewer
 did. It reports only what a maintainer must act on: bugs, breaches of the
 constitution or a spec, private data, or a `## Why` or Verification table that
 does not hold up.
