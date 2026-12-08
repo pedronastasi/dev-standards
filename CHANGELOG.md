@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.3.0 (2026-12-08)
+
+## What's Changed
+* fix(ci): resolve bare spec citations and reject third-party API guesses by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/18
+* feat(ci): block only on findings with evidence, and say what the review read by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/19
+* feat(ci): read the review's context in layers, with whole changed files by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/20
+* chore(deps): update dependency node to v26 by @renovate[bot] in https://github.com/pedronastasi/dev-standards/pull/17
+* feat(ci): a private-paths input whose content never reaches the model by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/21
+* chore: adopt the shared development standard by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/24
+* ci: review with deepseek-flash by default by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/26
+* fix(release): list each merged PR once, and leave CHANGELOG.md unformatted by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/27
+
+## New Contributors
+* @renovate[bot] made their first contribution in https://github.com/pedronastasi/dev-standards/pull/17
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.2.1...v0.3.0
