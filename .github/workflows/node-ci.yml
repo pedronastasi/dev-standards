@@ -69,9 +69,9 @@ jobs:
       matrix:
         node: ${{ fromJSON(inputs.node-versions) }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: '${{ matrix.node }}', cache: pnpm }
 
       - name: System packages
@@ -103,13 +103,13 @@ jobs:
   specs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: pedronastasi/dev-standards
           ref: ${{ inputs.standards-ref }}
           path: .dev-standards
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 26 }
       # Metadata rules and index freshness: docs/spec-metadata.md in dev-standards.
       - name: Spec metadata and index
@@ -129,7 +129,7 @@ jobs:
   renovate-config:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # A bad Renovate config fails silently: the bot just stops opening PRs,
       # which looks exactly like a repository with nothing to update.
       - name: Validate Renovate config
@@ -140,7 +140,7 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0 }
       # The gitleaks CLI rather than gitleaks-action: the action needs a paid
       # licence on organisation repositories; the CLI does not. The release
@@ -160,9 +160,9 @@ jobs:
   semgrep:
     if: inputs.semgrep
     runs-on: ubuntu-latest
-    container: semgrep/semgrep:1.187.0
+    container: semgrep/semgrep:1.188.0
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # The checkout belongs to another user than the container's; Semgrep
       # lists the files to scan with git, which refuses such a directory.
       - name: Trust the checkout
@@ -182,7 +182,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { security-events: write, contents: read }
     steps:
-      - uses: actions/checkout@v7
-      - uses: github/codeql-action/init@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with: { languages: javascript-typescript }
-      - uses: github/codeql-action/analyze@v4
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
