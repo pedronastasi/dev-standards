@@ -1,2 +1,4 @@
 # Templates hold {{placeholders}} and are formatted once filled in.
 plugins/sdlc/skills/adopt/templates/
+# release-please writes it, unformatted, on every release PR.
+CHANGELOG.md
