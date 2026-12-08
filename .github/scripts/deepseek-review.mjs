@@ -706,7 +706,7 @@ async function main() {
   const repo = `/repos/${env.GITHUB_REPOSITORY}`;
   const n = env.PR_NUMBER;
   const headSha = env.HEAD_SHA;
-  const model = env.MODEL || 'deepseek-v4-pro';
+  const model = env.MODEL || 'deepseek-flash';
   // DeepSeek reasons at `high` by default; passing it explicitly keeps the
   // review at that effort when a caller overrides the model or base-url.
   const reasoningEffort = env.REASONING_EFFORT ?? 'high';
