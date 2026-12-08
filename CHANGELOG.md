@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 (2026-12-08)
+
+## What's Changed
+* chore(deps): pin dependencies by @renovate[bot] in https://github.com/pedronastasi/dev-standards/pull/16
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.3.0...v0.3.1
+
 ## 0.3.0 (2026-12-08)
 
 ## What's Changed
