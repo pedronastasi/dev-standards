@@ -1,0 +1,54 @@
+---
+status: standing
+---
+
+# 000 — Constitution
+
+Non-negotiable principles for this repository. Every spec, ADR and pull request
+is checked against this document. Changing a principle requires an ADR that
+supersedes the relevant clause.
+
+## C1. No private data in version control
+
+Nothing from the repositories that adopt the standard — their customers' and
+users' names, ID and phone numbers, email addresses, orders, `.env` values or
+private `CLAUDE.md` content — enters git history, including as test fixtures,
+examples, skill text or commit messages. Every example here is invented.
+
+_Enforced by:_ `.gitignore` + CI secret scanning (gitleaks). Review for
+anything a scanner cannot recognise as a secret.
+_Rationale:_ this repository is public and every adopting repository reads it;
+scrubbing history later is unreliable, never committing is the only guarantee
+that holds.
+
+## C2. English in the repository
+
+Code, comments, skills, templates, tests, commit messages, specs and ADRs are
+in English. There is no user-facing copy in another language here; a template
+that a repository fills with its own language keeps a placeholder instead.
+
+_Enforced by:_ review, and the non-English check in `/sdlc:open-pr`.
+
+## C3. Pin, never copy
+
+Repositories consume this one through the `sdlc` plugin or by calling its
+reusable workflows pinned to a full commit. Nothing here asks a repository to
+copy a skill or a workflow body; a template is either filled-in values or a
+file that points back here. Code a reusable workflow runs is embedded in the
+workflow itself, so the caller's pin covers it.
+
+_Enforced by:_ review; for the DeepSeek reviewer, a test that fails when
+the workflow's embedded copy differs from `deepseek-review.mjs`.
+_Rationale:_ ADR-0001 — copies drifted by a hundred lines within weeks.
+
+## C4. The reviewer never leaks what a caller keeps private
+
+The DeepSeek review sends nothing from a caller's `private-paths` to the
+model: a changed file there is named, never diffed, read or cited. It runs on
+`pull_request`, never `pull_request_target`, so a fork never sees the caller's
+`DEEPSEEK_API_KEY`.
+
+_Enforced by:_ `.github/scripts/deepseek-review.test.mjs`; review of any change
+to the workflow's triggers.
+_Rationale:_ every adopting repository sends its code to a third-party model
+through this workflow; one leak here leaks in all of them.

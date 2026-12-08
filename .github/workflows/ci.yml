@@ -27,6 +27,9 @@ jobs:
         with: { node-version: '${{ matrix.node }}' }
       - name: Script tests
         run: node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/*.test.mjs'
+      - name: Spec metadata
+        if: matrix.node == 24
+        run: node plugins/sdlc/scripts/spec-index.mjs --check --specs specs --tests .
       - name: Format
         if: matrix.node == 24
         run: npx --yes prettier@3 --check .

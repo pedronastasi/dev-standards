@@ -1,0 +1,16 @@
+name: Release
+
+on:
+  push: { branches: [main] }
+
+permissions:
+  contents: read
+
+jobs:
+  # Opens and updates the release PR; on merge, tags vX.Y.Z, writes CHANGELOG.md
+  # and bumps the sdlc plugin's version, so a repository can pin the
+  # marketplace to a tag (ADR-0001). Calls this repository's own copy, at the
+  # same commit, rather than a pin of itself.
+  release:
+    uses: ./.github/workflows/release-please.yml
+    permissions: { contents: write, pull-requests: write }
