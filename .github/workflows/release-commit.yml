@@ -16,7 +16,8 @@ name: Release commit (reusable)
 #       if: needs.release.outputs.is-newest-release == 'true'
 #
 # A release is the commit a release-please PR merges: the only one on main
-# that changes the manifest against its first parent. That holds for merge,
+# that modifies the manifest against its first parent. The commit that first
+# adds the manifest, when a repository adopts release-please, is not one. That holds for merge,
 # squash and rebase merges alike, since release-please's PR is one commit.
 # CI results can arrive out of order, so an older release's CI may complete
 # after a newer one deployed: `is-newest-release` is 'true' only for a
@@ -73,8 +74,10 @@ jobs:
           # Fetched first, so an API error fails the job instead of reading
           # as "not a release".
           changed=$(gh api "repos/$GITHUB_REPOSITORY/compare/$parent...$SHA" \
-            --jq '.files[].filename')
-          if ! printf '%s\n' "$changed" | grep -Fx "$MANIFEST" >/dev/null; then
+            --jq '.files[] | "\(.status) \(.filename)"')
+          # Modified only: the commit that adds the manifest is the adoption,
+          # which no release names.
+          if ! printf '%s\n' "$changed" | grep -Fx "modified $MANIFEST" >/dev/null; then
             echo "is-release=false" >> "$GITHUB_OUTPUT"
             echo "is-newest-release=false" >> "$GITHUB_OUTPUT"
             echo "::notice::$SHA is not a release; only releases deploy."

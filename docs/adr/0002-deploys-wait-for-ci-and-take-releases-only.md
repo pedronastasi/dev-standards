@@ -23,7 +23,8 @@ against.
 A deploy runs from the repository's `deploy.yml`, on a `workflow_run` of CI
 on `main`, so it waits for CI and runs only when it passed. It deploys only a
 release: the commit a release-please PR merges, the only one on `main` that
-changes `.release-please-manifest.json` against its first parent. The
+modifies `.release-please-manifest.json` against its first parent; the commit
+that first adds it, when a repository adopts release-please, is not a release. The
 reusable `release-commit.yml` answers that, and also whether a newer release
 follows the commit on the branch; the caller's deploy job needs its
 `is-newest-release` output, so a release whose CI completes after a newer
