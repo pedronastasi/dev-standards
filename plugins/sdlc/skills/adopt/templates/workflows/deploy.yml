@@ -23,7 +23,9 @@ jobs:
 
   deploy:
     needs: release
-    if: ${{ needs.release.outputs.is-release == 'true' }}
+    # The newest release only: an older release whose CI completes late never
+    # deploys over a newer one.
+    if: ${{ needs.release.outputs.is-newest-release == 'true' }}
     runs-on: ubuntu-latest
     # One deploy at a time; a newer one waiting replaces an older one waiting.
     concurrency:
@@ -35,7 +37,4 @@ jobs:
       - uses: actions/checkout@v7
         with: { ref: '${{ github.event.workflow_run.head_sha }}' }
 
-      # The repository's deploy steps go here. CI results can arrive out of
-      # order: if the target records what it runs, skip a release older than
-      # that (`gh api repos/$GITHUB_REPOSITORY/compare/$SHA...$RUNNING
-      # --jq .status` answers `ahead` then).
+      # The repository's deploy steps go here.

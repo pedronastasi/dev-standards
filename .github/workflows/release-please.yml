@@ -7,7 +7,8 @@ name: Release Please (reusable)
 #       uses: pedronastasi/dev-standards/.github/workflows/release-please.yml@main
 #       permissions: { contents: write, pull-requests: write }
 #
-# Deploys do not gate on `release_created`: this workflow does not wait for CI
+# A package's publish job gates on `release_created` in the caller. Deploys
+# do not: this workflow does not wait for CI
 # on the release commit. They run from deploy.yml once CI passes, and ask
 # release-commit.yml whether the commit is a release (ADR-0002).
 #

@@ -24,8 +24,10 @@ A deploy runs from the repository's `deploy.yml`, on a `workflow_run` of CI
 on `main`, so it waits for CI and runs only when it passed. It deploys only a
 release: the commit a release-please PR merges, the only one on `main` that
 changes `.release-please-manifest.json` against its first parent. The
-reusable `release-commit.yml` answers that, and the caller's deploy job needs
-its `is-release` output. A job every green commit needs, such as building an
+reusable `release-commit.yml` answers that, and also whether a newer release
+follows the commit on the branch; the caller's deploy job needs its
+`is-newest-release` output, so a release whose CI completes after a newer
+one's never deploys over it. A job every green commit needs, such as building an
 image a promotion by SHA can take, runs beside the check without depending on
 it. `/sdlc:adopt` writes `deploy.yml` from its template.
 
@@ -53,5 +55,5 @@ Rejected:
   branch, not from the commit it deploys, so a change to `deploy.yml` takes
   effect for the next CI completion on `main`, not on its own pull request.
 - Publishing a package is not covered: it still runs from `release.yml` on
-  `release_created`. Revisit if a repository publishes a package whose CI can
+  `release_created`, as the template shows. Revisit if a repository publishes a package whose CI can
   fail after its release PR merged.

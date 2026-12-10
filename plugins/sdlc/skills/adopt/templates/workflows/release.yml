@@ -13,4 +13,13 @@ jobs:
     permissions: { contents: write, pull-requests: write }
 
   # Deploys go in deploy.yml, not here: this workflow does not wait for CI on
-  # the release commit (ADR-0002 of dev-standards).
+  # the release commit (ADR-0002 of dev-standards). A package's publish job
+  # goes here, gated on the release:
+  #
+  # publish:
+  #   needs: release
+  #   if: needs.release.outputs.release_created == 'true'
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #       with: { ref: '${{ needs.release.outputs.tag_name }}' }

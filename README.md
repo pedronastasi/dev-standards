@@ -68,7 +68,7 @@ jobs:
     with: { sha: '${{ github.event.workflow_run.head_sha }}' }
   deploy:
     needs: release
-    if: needs.release.outputs.is-release == 'true'
+    if: needs.release.outputs.is-newest-release == 'true'
 ```
 
 A deploy never gates on release-please's `release_created`: that runs when
