@@ -38,8 +38,8 @@ Then ask, in one `AskUserQuestion` round, skipping what the reading answers:
    database, or "ask me each time".
 3. **Language.** English in code, docs, tests and commits is the default; where
    does user-facing copy in another language live?
-4. **Does it publish or deploy on release?** Decides whether `release.yml` gets
-   a deploy or publish job, and the release-please `release-type`.
+4. **Does it publish or deploy on release?** Decides whether it gets
+   `deploy.yml`, and the release-please `release-type`.
 5. **Is the repository public, or private in an organisation?** Private
    organisation repositories without GitHub Advanced Security cannot run
    CodeQL (`codeql: false`), and need "Allow GitHub Actions to create and
@@ -81,8 +81,12 @@ Play the plan back as a list of files, then write them all without stopping.
 8. **Releases**: `.github/workflows/release.yml` from
    `templates/workflows/release.yml`, plus `release-please-config.json` and
    `.release-please-manifest.json` from `templates/`, with the current
-   `package.json` version in the manifest. Keep any existing deploy job, gated
-   on `release_created`.
+   `package.json` version in the manifest. A repository that deploys gets
+   `.github/workflows/deploy.yml` from `templates/workflows/deploy.yml`: it
+   runs once CI passes on `main` and deploys only a release (ADR-0002). Move
+   any existing deploy steps into its `deploy` job, and any step every green
+   commit needs, such as building an image, into a job beside `release`.
+   Never gate a deploy on `release_created`; that does not wait for CI.
 9. **Renovate**: `renovate.json` from `templates/renovate.json`, adding only
    rules this repository needs beyond the shared preset.
 10. **Plugin for everyone**: merge `templates/claude-settings.json` into

@@ -1,0 +1,41 @@
+name: Deploy
+
+# Deploys a release once CI has passed on it (ADR-0002 of dev-standards).
+# workflow_run waits for CI; release.yml's `release_created` does not, so a
+# release whose CI fails would deploy from there.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    uses: pedronastasi/dev-standards/.github/workflows/release-commit.yml@main
+    with: { sha: '${{ github.event.workflow_run.head_sha }}' }
+
+  # A job that must run for every green commit, such as building the image a
+  # promotion by SHA needs, goes beside `release` without depending on it.
+
+  deploy:
+    needs: release
+    if: ${{ needs.release.outputs.is-release == 'true' }}
+    runs-on: ubuntu-latest
+    # One deploy at a time; a newer one waiting replaces an older one waiting.
+    concurrency:
+      group: ${{ github.workflow }}-deploy
+      cancel-in-progress: false
+    steps:
+      # workflow_run runs on the default branch's head, which may be ahead of
+      # the commit CI passed on. Deploy the commit that was verified.
+      - uses: actions/checkout@v7
+        with: { ref: '${{ github.event.workflow_run.head_sha }}' }
+
+      # The repository's deploy steps go here. CI results can arrive out of
+      # order: if the target records what it runs, skip a release older than
+      # that (`gh api repos/$GITHUB_REPOSITORY/compare/$SHA...$RUNNING
+      # --jq .status` answers `ahead` then).

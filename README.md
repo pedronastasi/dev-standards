@@ -9,6 +9,7 @@ repositories had diverged by over a hundred lines within weeks.
 | [`sdlc` plugin](plugins/sdlc/)                           | Claude Code skills for specs, ADRs, implementing specs and opening PRs |
 | [Node CI](.github/workflows/node-ci.yml)                 | A reusable workflow: checks, spec metadata, secrets, Semgrep, CodeQL   |
 | [Release](.github/workflows/release-please.yml)          | A reusable release-please workflow                                     |
+| [Release commit](.github/workflows/release-commit.yml)   | A reusable check: is this commit a release? Deploys gate on it         |
 | [DeepSeek Review](.github/workflows/deepseek-review.yml) | A reusable workflow: a DeepSeek code review on every PR                |
 | [Renovate preset](default.json)                          | Shared dependency-update policy                                        |
 | [Spec metadata](docs/spec-metadata.md)                   | The rules every `specs/` folder follows, enforced in CI                |
@@ -55,6 +56,24 @@ jobs:
     permissions: { contents: read, security-events: write }
     with: { node-versions: '[22, 24]' }
 ```
+
+```yaml
+# .github/workflows/deploy.yml: deploys a release once CI passes on it
+on:
+  workflow_run: { workflows: [CI], types: [completed], branches: [main] }
+jobs:
+  release:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    uses: pedronastasi/dev-standards/.github/workflows/release-commit.yml@main
+    with: { sha: '${{ github.event.workflow_run.head_sha }}' }
+  deploy:
+    needs: release
+    if: needs.release.outputs.is-release == 'true'
+```
+
+A deploy never gates on release-please's `release_created`: that runs when
+the release PR merges, without waiting for CI on the release commit
+([ADR-0002](docs/adr/0002-deploys-wait-for-ci-and-take-releases-only.md)).
 
 ```json
 // renovate.json

@@ -5,7 +5,8 @@
 The development standard shared by Pedro Nastasi's repositories, installed
 rather than copied (ADR-0001): the `sdlc` Claude Code plugin in
 `plugins/sdlc/`, reusable GitHub workflows in `.github/workflows/`
-(`node-ci.yml`, `release-please.yml`, `deepseek-review.yml`), and the Renovate
+(`node-ci.yml`, `release-please.yml`, `release-commit.yml`,
+`deepseek-review.yml`), and the Renovate
 preset in `default.json`. Other repositories consume it by pinned commit or
 through the plugin marketplace in `.claude-plugin/marketplace.json`. It has no
 `package.json` and no build: every script is plain Node with no dependencies.
