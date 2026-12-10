@@ -1,15 +1,16 @@
 name: Release Please (reusable)
 
-# Called from each repository's own .github/workflows/release.yml, which keeps
-# its publish or deploy jobs and gates them on `release_created`:
+# Called from each repository's own .github/workflows/release.yml:
 #
 #   jobs:
 #     release:
 #       uses: pedronastasi/dev-standards/.github/workflows/release-please.yml@main
 #       permissions: { contents: write, pull-requests: write }
-#     deploy:
-#       needs: release
-#       if: needs.release.outputs.release_created == 'true'
+#
+# A package's publish job gates on `release_created` in the caller. Deploys
+# do not: this workflow does not wait for CI
+# on the release commit. They run from deploy.yml once CI passes, and ask
+# release-commit.yml whether the commit is a release (ADR-0002).
 #
 # Kept apart from CI on purpose: CI runs on pull requests from forks with
 # `contents: read`; merging the two would hand it write access.

@@ -1,0 +1,102 @@
+name: Release commit (reusable)
+
+# Tells a deploy whether a commit is a release (ADR-0002). Called from each
+# repository's own .github/workflows/deploy.yml, which runs once CI completes
+# on main and deploys only a release:
+#
+#   on:
+#     workflow_run: { workflows: [CI], types: [completed], branches: [main] }
+#   jobs:
+#     release:
+#       if: ${{ github.event.workflow_run.conclusion == 'success' }}
+#       uses: pedronastasi/dev-standards/.github/workflows/release-commit.yml@main
+#       with: { sha: '${{ github.event.workflow_run.head_sha }}' }
+#     deploy:
+#       needs: release
+#       if: needs.release.outputs.is-newest-release == 'true'
+#
+# A release is the commit a release-please PR merges: the only one on main
+# that modifies the manifest against its first parent. The commit that first
+# adds the manifest, when a repository adopts release-please, is not one. That holds for merge,
+# squash and rebase merges alike, since release-please's PR is one commit.
+# CI results can arrive out of order, so an older release's CI may complete
+# after a newer one deployed: `is-newest-release` is 'true' only for a
+# release no newer release on the branch follows, and gating on it keeps the
+# older one from deploying over the newer. An API error fails the job instead
+# of reading as "not a release".
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: The commit to check, usually github.event.workflow_run.head_sha.
+        type: string
+        required: true
+      manifest:
+        description: The release-please manifest, from the repository root.
+        type: string
+        default: .release-please-manifest.json
+      branch:
+        description: The branch releases merge into.
+        type: string
+        default: main
+    outputs:
+      is-release:
+        description: "'true' when the commit is a release, 'false' otherwise."
+        value: ${{ jobs.check.outputs.is-release }}
+      is-newest-release:
+        description: "'true' when the commit is a release and no newer release follows it on the branch."
+        value: ${{ jobs.check.outputs.is-newest-release }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    outputs:
+      is-release: ${{ steps.check.outputs.is-release }}
+      is-newest-release: ${{ steps.check.outputs.is-newest-release }}
+    steps:
+      # No checkout: the API answers it.
+      - name: Is this commit a release?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.sha }}
+          MANIFEST: ${{ inputs.manifest }}
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          set -euo pipefail
+          parent=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" \
+            --jq '.parents[0].sha')
+          # Fetched first, so an API error fails the job instead of reading
+          # as "not a release".
+          changed=$(gh api "repos/$GITHUB_REPOSITORY/compare/$parent...$SHA" \
+            --jq '.files[] | "\(.status) \(.filename)"')
+          # Modified only: the commit that adds the manifest is the adoption,
+          # which no release names.
+          if ! printf '%s\n' "$changed" | grep -Fx "modified $MANIFEST" >/dev/null; then
+            echo "is-release=false" >> "$GITHUB_OUTPUT"
+            echo "is-newest-release=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$SHA is not a release; only releases deploy."
+            exit 0
+          fi
+          echo "is-release=true" >> "$GITHUB_OUTPUT"
+
+          # The newest commit on the branch that touches the manifest. GitHub's
+          # file history names the release PR's own commit, which a merge
+          # commit contains and a squash merge is: this release is the newest
+          # when it is that commit or comes after it.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=$BRANCH&path=$MANIFEST&per_page=1" \
+            --jq '.[0].sha')
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$latest...$SHA" \
+            --jq .status)
+          case "$status" in
+            identical | ahead)
+              echo "is-newest-release=true" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "is-newest-release=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::$SHA is not the newest release on $BRANCH; a newer one follows it." ;;
+          esac
