@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 (2026-12-10)
+
+## What's Changed
+* fix(deepseek): post each review as a new comment instead of editing the last by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/29
+* feat(workflows): deploys wait for CI and take releases only by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/31
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.3.1...v0.4.0
+
 ## 0.3.1 (2026-12-08)
 
 ## What's Changed
