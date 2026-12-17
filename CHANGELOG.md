@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 (2026-12-17)
+
+## What's Changed
+* feat: add /sdlc:fix-issue, from issue to a reviewed pull request by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/33
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.4.0...v0.5.0
+
 ## 0.4.0 (2026-12-10)
 
 ## What's Changed
