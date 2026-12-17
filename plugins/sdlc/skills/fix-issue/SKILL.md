@@ -86,31 +86,36 @@ already clear. Use something else when:
    - Open the PR with `/sdlc:open-pr`, with `Closes #N` in the body. In
      `## Why`, say what was kept and what was rejected. Under Verification,
      list what you did not check (a browser, an accessibility scan) as
-     **not run**, with the reason.
+     **not run**, with the reason. From here on `<PR>` is the pull request's
+     number, from `gh pr create`'s output; `N` stays the issue's.
 
-9. **Wait for CI and the review in the background, without polling in the
-   foreground:**
+9. **Wait for CI and the review.** Run this as a background command where the
+   harness can (it notifies you when the command exits); otherwise run it in
+   the foreground, and expect it to block for minutes:
 
    ```sh
-   until [ "$(gh pr checks N --json bucket -q '[.[]|select(.bucket=="pending")]|length')" = 0 ]; do sleep 20; done
-   gh pr checks N
-   gh pr view N --json comments,reviews
-   gh api repos/<owner/repo>/pulls/N/comments
+   until [ "$(gh pr checks <PR> --json bucket -q '[.[]|select(.bucket=="pending")]|length')" = 0 ]; do sleep 20; done
+   gh pr checks <PR>
+   gh pr view <PR> --json comments,reviews
+   gh api repos/<owner/repo>/pulls/<PR>/comments
    ```
 
-   The review bot edits one comment per push, and it names the commit it
-   read (the standard's DeepSeek Review starts with `<!-- deepseek-review -->`
-   and says "review of `<sha>`"). Only the review of the head commit counts.
+   The review bot posts a new summary comment on every review and names the
+   commit it read (the standard's DeepSeek Review starts it with
+   `<!-- deepseek-review -->` and writes "review of `<sha>`"). Read the one
+   naming the head commit. Earlier ones are history. Blocking findings also
+   come as inline comments on the changed lines.
 
-10. **Answer every finding, blocking or not.** Either fix it and say so in
-    the commit, or reply on the PR saying why it stays. The bot drops a
-    finding that the reply settles. A finding about a missing test or the
-    wrong spec citation is a real defect. Never weaken a test, a threshold
-    or a spec to silence a finding. Run step 6 again, push, and go back to
-    step 9.
+10. **Answer every finding, blocking or not.** Check each one against the
+    code first, because the bot can be wrong. Then either fix it and say so
+    in the commit, or reply on the PR with the evidence for why it stays. The
+    bot drops a finding that the reply settles. A finding about a missing
+    test or the wrong spec citation is a real defect. Never weaken a test, a
+    threshold or a spec to silence a finding. Run step 6 again, push, and go
+    back to step 9.
 
 11. **Keep the PR body true.** After each fix, update the test counts, the
-    citations and `## What changed` with `gh pr edit N --body-file`.
+    citations and `## What changed` with `gh pr edit <PR> --body-file`.
 
 12. **Stop** when every check passes and the review of the head commit has
     no findings. Never merge: that is the user's call. Report the PR link,
