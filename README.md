@@ -6,7 +6,7 @@ repositories had diverged by over a hundred lines within weeks.
 
 | Part                                                     | What it gives a repository                                             |
 | -------------------------------------------------------- | ---------------------------------------------------------------------- |
-| [`sdlc` plugin](plugins/sdlc/)                           | Claude Code skills for specs, ADRs, implementing specs and opening PRs |
+| [`sdlc` plugin](plugins/sdlc/)                           | Claude Code skills for specs, ADRs, implementing specs, issues and PRs |
 | [Node CI](.github/workflows/node-ci.yml)                 | A reusable workflow: checks, spec metadata, secrets, Semgrep, CodeQL   |
 | [Release](.github/workflows/release-please.yml)          | A reusable release-please workflow                                     |
 | [Release commit](.github/workflows/release-commit.yml)   | A reusable check: is this commit a release? Deploys gate on it         |
@@ -36,6 +36,7 @@ anyone who opens that repository.
 | `/sdlc:adr`            | Pressure-test a decision, then record it                                          |
 | `/sdlc:implement-spec` | Build a `specified` spec in its own worktree, tests citing each Verification item |
 | `/sdlc:open-pr`        | Open a PR whose body follows the template, after a leak check                     |
+| `/sdlc:fix-issue`      | Fix a GitHub issue in a worktree, open the PR, and answer the review until clean  |
 | `/sdlc:new-skill`      | Add a skill, in the plugin, in one repository, or personally                      |
 
 The skills are generic. Each reads the `## Conventions` table in the

@@ -1,7 +1,7 @@
 {
   "name": "sdlc",
   "version": "0.4.0",
-  "description": "Spec-first workflow: interview-driven specs and ADRs, spec implementation in worktrees, pull requests with real verification numbers, and adopting the standard in a new repository.",
+  "description": "Spec-first workflow: interview-driven specs and ADRs, spec implementation in worktrees, pull requests with real verification numbers, fixing issues through review, and adopting the standard in a new repository.",
   "author": {
     "name": "Pedro Nastasi"
   },
