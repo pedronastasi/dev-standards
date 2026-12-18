@@ -673,10 +673,11 @@ export async function gatherRepoContext(
 }
 
 /**
- * The output limit sent with a review. Unset, DeepSeek allows 64K tokens when
- * the model reasons, and a review of a large change may need more than that.
+ * The output limit sent with a review: 384K, the most DeepSeek accepts. Unset,
+ * it allows 64K when the model reasons, and a review of a large change may
+ * need more than that. A higher value is refused with a 400.
  */
-export const MAX_OUTPUT_TOKENS = 131_072;
+export const MAX_OUTPUT_TOKENS = 393_216;
 
 const MINUTE = 60 * 1000;
 
@@ -689,7 +690,7 @@ export async function ask({
   system,
   user,
   jsonMode = true,
-  timeoutMs = 15 * MINUTE,
+  timeoutMs = 30 * MINUTE,
 }) {
   const signal = AbortSignal.timeout(timeoutMs);
   const messages = [
@@ -735,8 +736,8 @@ export async function askForReview(request, parse, log = console.log) {
   const { reasoningEffort } = request;
   const lower = !reasoningEffort || reasoningEffort === 'none' ? reasoningEffort : 'low';
   const attempts = [
-    { reasoningEffort, jsonMode: true, timeoutMs: 15 * MINUTE },
-    { reasoningEffort: lower, jsonMode: false, timeoutMs: 10 * MINUTE },
+    { reasoningEffort, jsonMode: true, timeoutMs: 30 * MINUTE },
+    { reasoningEffort: lower, jsonMode: false, timeoutMs: 15 * MINUTE },
   ];
   let why = '';
   for (const [i, attempt] of attempts.entries()) {
