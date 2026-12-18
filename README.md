@@ -156,6 +156,12 @@ replies, so a point that was answered or fixed is not raised again. It lists at
 most `max-findings` points (8 by default) and skips drafts and pull requests
 from bots and forks.
 
+**When the model's answer cannot be read.** DeepSeek can answer with blank text
+or an answer cut at its output limit, mostly on large pull requests. The
+review then asks once more at `low` effort, and the summary says so. The job's
+log gives the stop reason and the token counts of each failed answer, never
+its text. If the second answer cannot be read either, the job fails.
+
 To answer a finding, reply in the pull request; the next push re-reads it. It
 needs a `DEEPSEEK_API_KEY` secret, made at
 [platform.deepseek.com](https://platform.deepseek.com), and bills DeepSeek's
