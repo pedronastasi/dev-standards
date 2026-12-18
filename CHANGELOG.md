@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1 (2026-12-18)
+
+## What's Changed
+* chore(deps): pin dependencies by @renovate[bot] in https://github.com/pedronastasi/dev-standards/pull/32
+* fix(deepseek): ask again when the model's answer cannot be read by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/36
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.5.0...v0.5.1
+
 ## 0.5.0 (2026-12-17)
 
 ## What's Changed
