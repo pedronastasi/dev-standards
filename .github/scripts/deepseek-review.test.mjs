@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   MARKER,
+  MAX_OUTPUT_TOKENS,
   CHECK_NAME,
   BLOCKING,
   DEFAULT_LAYOUT,
   adrsOf,
   ask,
+  askForReview,
   collectReplies,
   encodePath,
   evidenceSources,
@@ -243,16 +245,18 @@ test('ask reviews at the reasoning effort, and keeps it when it retries without 
       system: 'system',
       user: 'user',
     });
-    assert.equal(answer, '{"findings":[]}');
+    assert.equal(answer.text, '{"findings":[]}');
   } finally {
     globalThis.fetch = original;
   }
   assert.equal(bodies.length, 2);
   assert.equal(bodies[0].reasoning_effort, 'high');
   assert.equal(bodies[0].temperature, 0);
+  assert.equal(bodies[0].max_tokens, MAX_OUTPUT_TOKENS);
   assert.deepEqual(bodies[0].response_format, { type: 'json_object' });
   assert.equal(bodies[1].reasoning_effort, 'high');
   assert.ok(!('temperature' in bodies[1]));
+  assert.ok(!('max_tokens' in bodies[1]));
   assert.ok(!('response_format' in bodies[1]));
 });
 
@@ -276,6 +280,94 @@ test('ask omits reasoning_effort when the caller leaves it empty', async () => {
     globalThis.fetch = original;
   }
   assert.ok(!('reasoning_effort' in bodies[0]));
+});
+
+/** Runs a review against a model giving these choices in turn: what it sent, logged and got. */
+async function reviewWith(choices, reasoningEffort = 'high') {
+  const bodies = [];
+  const logs = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => {
+    bodies.push(JSON.parse(init.body));
+    const usage = {
+      completion_tokens: 900,
+      completion_tokens_details: { reasoning_tokens: 880 },
+    };
+    return new Response(JSON.stringify({ choices: [choices[bodies.length - 1]], usage }));
+  };
+  const request = {
+    baseUrl: 'https://api.deepseek.com',
+    apiKey: 'key',
+    model: 'deepseek-flash',
+    reasoningEffort,
+    system: 'system',
+    user: 'user',
+  };
+  try {
+    const review = await askForReview(
+      request,
+      text => parseReview(text, 5),
+      line => logs.push(line),
+    );
+    return { review, bodies, logs };
+  } catch (error) {
+    return { error, bodies, logs };
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+const choice = (content, finish_reason = 'stop') => ({ message: { content }, finish_reason });
+const GOOD = '{"findings":[],"verdict":"Fine."}';
+
+test('askForReview asks once when the answer is a review', async () => {
+  const { review, bodies, logs } = await reviewWith([choice(GOOD)]);
+  assert.deepEqual(review, { findings: [], verdict: 'Fine.' });
+  assert.equal(bodies.length, 1);
+  assert.deepEqual(logs, []);
+});
+
+test('askForReview asks again, at low effort and without JSON mode, after an unusable answer', async () => {
+  for (const bad of [
+    choice('     '),
+    choice('', 'length'),
+    choice(null, 'insufficient_system_resource'),
+    choice('{"findings":[{"severity":"high"},{"sev', 'length'),
+  ]) {
+    const { review, bodies, logs } = await reviewWith([bad, choice(`Here it is:\n${GOOD}`)]);
+    assert.deepEqual(review, { findings: [], verdict: 'Fine.', retriedAt: 'low' });
+    assert.equal(bodies.length, 2);
+    assert.ok('response_format' in bodies[0]);
+    assert.ok(!('response_format' in bodies[1]));
+    assert.equal(bodies[1].reasoning_effort, 'low');
+    assert.equal(bodies[1].max_tokens, MAX_OUTPUT_TOKENS);
+    assert.match(logs[0], new RegExp(`^Attempt 1 of 2 .*stop reason ${bad.finish_reason}`));
+    assert.match(logs[0], /900 output tokens, 880 of them reasoning/);
+  }
+});
+
+test('askForReview never raises the effort of a second request', async () => {
+  const none = await reviewWith([choice(''), choice(GOOD)], 'none');
+  assert.equal(none.bodies[1].reasoning_effort, 'none');
+  const unset = await reviewWith([choice(''), choice(GOOD)], '');
+  assert.ok(!('reasoning_effort' in unset.bodies[1]));
+  assert.equal(unset.review.retriedAt, 'default');
+});
+
+test('askForReview fails after two unusable answers, saying why and quoting neither', async () => {
+  const { error, bodies, logs } = await reviewWith([
+    choice('  '),
+    choice('An invented private line', 'length'),
+  ]);
+  assert.equal(bodies.length, 2);
+  assert.match(error.message, /did not answer with JSON \(stop reason length, 24 characters/);
+  assert.equal(logs.length, 2);
+  assert.doesNotMatch([error.message, ...logs].join('\n'), /invented private/);
+});
+
+test('renderSummary says when the review is a second, lighter one', () => {
+  const base = { findings: [], verdict: '', sha: 'abcdef0123', model: 'm' };
+  assert.match(renderSummary({ ...base, retriedAt: 'low' }), /second one, at `low` reasoning/);
+  assert.doesNotMatch(renderSummary(base), /second one/);
 });
 
 test('the workflow embeds this exact reviewer', async () => {

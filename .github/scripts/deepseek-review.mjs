@@ -196,7 +196,7 @@ export function renderContext({
 }
 
 /** The one summary comment, edited on each push. */
-export function renderSummary({ findings, verdict, sha, model, truncated, context }) {
+export function renderSummary({ findings, verdict, sha, model, truncated, retriedAt, context }) {
   const lines = [MARKER, `**DeepSeek review** of \`${sha.slice(0, 7)}\` · ${model}`, ''];
   const blocking = findings.filter(f => f.blocking);
   const rest = findings.filter(f => !f.blocking);
@@ -215,6 +215,11 @@ export function renderSummary({ findings, verdict, sha, model, truncated, contex
   }
   if (truncated)
     lines.push('', 'The diff was too large to send whole; only its first part was reviewed.');
+  if (retriedAt)
+    lines.push(
+      '',
+      `The first answer could not be read; this review is a second one, at \`${retriedAt}\` reasoning effort.`,
+    );
   const read = context ? renderContext(context) : '';
   if (read) lines.push('', `<sub>${read}</sub>`);
   lines.push(
@@ -667,29 +672,88 @@ export async function gatherRepoContext(
   };
 }
 
-export async function ask({ baseUrl, apiKey, model, reasoningEffort, system, user }) {
-  const request = json => ({
-    model,
-    messages: [
-      { role: 'system', content: system },
-      { role: 'user', content: user },
-    ],
-    ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
-    ...(json ? { temperature: 0, response_format: { type: 'json_object' } } : {}),
-  });
+/**
+ * The output limit sent with a review. Unset, DeepSeek allows 64K tokens when
+ * the model reasons, and a review of a large change may need more than that.
+ */
+export const MAX_OUTPUT_TOKENS = 131_072;
+
+const MINUTE = 60 * 1000;
+
+/** One request: the answer's text, why the model stopped, and the tokens used. */
+export async function ask({
+  baseUrl,
+  apiKey,
+  model,
+  reasoningEffort,
+  system,
+  user,
+  jsonMode = true,
+  timeoutMs = 15 * MINUTE,
+}) {
+  const signal = AbortSignal.timeout(timeoutMs);
+  const messages = [
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ];
+  const effort = reasoningEffort ? { reasoning_effort: reasoningEffort } : {};
+  const limit = { max_tokens: MAX_OUTPUT_TOKENS };
+  const json = jsonMode ? { temperature: 0, response_format: { type: 'json_object' } } : {};
   const send = body =>
     fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15 * 60 * 1000),
+      signal,
     });
-  let res = await send(request(true));
-  // A reasoning model may refuse temperature or JSON mode; the prompt still asks for JSON.
-  if (res.status === 400) res = await send(request(false));
+  let res = await send({ model, messages, ...effort, ...limit, ...json });
+  // An endpoint may refuse temperature, JSON mode or this output limit; the
+  // prompt still asks for JSON.
+  if (res.status === 400) res = await send({ model, messages, ...effort });
   if (!res.ok) throw new Error(`model API: ${res.status} ${await res.text()}`);
   const data = await res.json();
-  return data.choices?.[0]?.message?.content ?? '';
+  const choice = data.choices?.[0];
+  return {
+    text: choice?.message?.content ?? '',
+    finishReason: choice?.finish_reason ?? 'unknown',
+    usage: data.usage ?? {},
+  };
+}
+
+/**
+ * Asks for a review and parses it, once more when the answer cannot be used.
+ * DeepSeek's JSON mode answers blank spaces when the model wrote something
+ * that is not JSON, and an answer cut at the output limit does not parse. The
+ * second request therefore drops JSON mode, and reasons at `low` so that more
+ * of the limit is left for the answer. Returns the review, and `retriedAt`
+ * with the second request's effort when it was needed.
+ *
+ * What went wrong is logged as counts and the stop reason, never as the
+ * answer's text: that may quote a private repository.
+ */
+export async function askForReview(request, parse, log = console.log) {
+  const { reasoningEffort } = request;
+  const lower = !reasoningEffort || reasoningEffort === 'none' ? reasoningEffort : 'low';
+  const attempts = [
+    { reasoningEffort, jsonMode: true, timeoutMs: 15 * MINUTE },
+    { reasoningEffort: lower, jsonMode: false, timeoutMs: 10 * MINUTE },
+  ];
+  let why = '';
+  for (const [i, attempt] of attempts.entries()) {
+    const answer = await ask({ ...request, ...attempt });
+    const { text, finishReason, usage } = answer;
+    try {
+      const review = parse(text);
+      return i === 0 ? review : { ...review, retriedAt: lower || 'default' };
+    } catch {
+      why =
+        `stop reason ${finishReason}, ${text.trim().length} characters, ` +
+        `${usage.completion_tokens ?? '?'} output tokens, ` +
+        `${usage.completion_tokens_details?.reasoning_tokens ?? '?'} of them reasoning`;
+      log(`Attempt ${i + 1} of ${attempts.length} gave no usable review: ${why}.`);
+    }
+  }
+  throw new Error(`the model did not answer with JSON (${why})`);
 }
 
 async function main() {
@@ -734,7 +798,7 @@ async function main() {
     previous?.created_at,
   );
 
-  const answer = await ask({
+  const request = {
     baseUrl: env.BASE_URL || 'https://api.deepseek.com',
     apiKey: env.DEEPSEEK_API_KEY,
     model,
@@ -749,10 +813,20 @@ async function main() {
       previous: previous?.body,
       replies,
     }),
-  });
+  };
   const sources = evidenceSources(context.sources, files, maxDiffChars);
-  const { findings, verdict } = parseReview(answer, maxFindings, sources);
-  const summary = renderSummary({ findings, verdict, sha: headSha, model, truncated, context });
+  const { findings, verdict, retriedAt } = await askForReview(request, text =>
+    parseReview(text, maxFindings, sources),
+  );
+  const summary = renderSummary({
+    findings,
+    verdict,
+    sha: headSha,
+    model,
+    truncated,
+    retriedAt,
+    context,
+  });
   const blocking = findings.filter(f => f.blocking);
 
   if (env.DRY_RUN) {
