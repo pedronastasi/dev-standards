@@ -665,9 +665,21 @@ test('gatherRepoContext finds specs from the PR, the changed files and spec fron
 
 test('everything a review may read fits the context beside the longest answer', () => {
   const contextTokens = 1_000_000;
-  // Code and prose run at 3 to 4 characters a token; 2.5 is on the safe side.
-  const charsPerToken = 2.5;
-  const read = DIFF_CHARS + BUDGETS.rules + BUDGETS.specs + BUDGETS.code;
+  // Code and prose run at 3 to 4 characters a token, dense data at fewer.
+  const charsPerToken = 2;
+  // GitHub allows 65,536 characters in a description and in a comment.
+  const description = 65_536;
+  const earlierReview = 65_536;
+  const replies = 20_000;
+  const read =
+    DIFF_CHARS +
+    BUDGETS.rules +
+    BUDGETS.specs +
+    BUDGETS.code +
+    description +
+    earlierReview +
+    replies +
+    systemPrompt(8).length;
   assert.ok(read / charsPerToken + MAX_OUTPUT_TOKENS < contextTokens);
   assert.ok(FILE_CHARS <= BUDGETS.code);
 });

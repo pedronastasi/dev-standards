@@ -542,8 +542,8 @@ export async function resolveCitation(cited, repo, ref, dirCache) {
  * checks it. Unused room costs nothing, and what is still cut is named in the
  * summary.
  */
-export const DIFF_CHARS = 500_000;
-export const BUDGETS = { rules: 100_000, specs: 250_000, code: 500_000 };
+export const DIFF_CHARS = 400_000;
+export const BUDGETS = { rules: 80_000, specs: 170_000, code: 380_000 };
 export const FILE_CHARS = 100_000;
 
 /** Lockfiles are long, generated, and say nothing a reviewer can check. */
