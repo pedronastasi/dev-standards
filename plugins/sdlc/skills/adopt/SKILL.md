@@ -35,7 +35,8 @@ Then ask, in one `AskUserQuestion` round, skipping what the reading answers:
    numbers, phone numbers, prompts, prices… This fills the **Private data** row
    and the constitution's first clause.
 2. **Where do the leak words come from?** A config file on this machine, a
-   database, or "ask me each time".
+   database, or "ask me each time". With the last, `/sdlc:fix-issue` asks only
+   in a public repository; in a private one it searches for patterns instead.
 3. **Language.** English in code, docs, tests and commits is the default; where
    does user-facing copy in another language live?
 4. **Does it deploy, publish a package, or neither, on release?** A deploy
