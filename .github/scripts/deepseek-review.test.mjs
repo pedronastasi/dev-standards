@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import {
   MARKER,
   MAX_OUTPUT_TOKENS,
+  BUDGETS,
+  DIFF_CHARS,
+  FILE_CHARS,
   CHECK_NAME,
   BLOCKING,
   DEFAULT_LAYOUT,
@@ -658,6 +661,27 @@ test('gatherRepoContext finds specs from the PR, the changed files and spec fron
   assert.match(context.text, /<file path="src\/sign\.ts" changed="true">/);
   assert.doesNotMatch(context.text, /pnpm-lock|logo\.png|README|gone\.ts/);
   assert.equal(context.sources.get('src/sign.ts'), repo['src/sign.ts']);
+});
+
+test('everything a review may read fits the context beside the longest answer', () => {
+  const contextTokens = 1_000_000;
+  // Code and prose run at 3 to 4 characters a token, dense data at fewer.
+  const charsPerToken = 2;
+  // GitHub allows 65,536 characters in a description and in a comment.
+  const description = 65_536;
+  const earlierReview = 65_536;
+  const replies = 20_000;
+  const read =
+    DIFF_CHARS +
+    BUDGETS.rules +
+    BUDGETS.specs +
+    BUDGETS.code +
+    description +
+    earlierReview +
+    replies +
+    systemPrompt(8).length;
+  assert.ok(read / charsPerToken + MAX_OUTPUT_TOKENS < contextTokens);
+  assert.ok(FILE_CHARS <= BUDGETS.code);
 });
 
 test('gatherRepoContext budgets each layer, so long code cannot crowd out a spec', async () => {

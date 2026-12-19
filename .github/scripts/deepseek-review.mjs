@@ -535,8 +535,16 @@ export async function resolveCitation(cited, repo, ref, dirCache) {
   return entries.find(e => e.startsWith(`${dir}/${base}-`) || e === `${dir}/${base}.md`) ?? cited;
 }
 
-/** How much of each layer <repo_context> carries, in characters. */
-export const BUDGETS = { rules: 20_000, specs: 40_000, code: 60_000 };
+/**
+ * How much the review reads, in characters: the diff, each layer of
+ * <repo_context>, and one changed file. Together they leave room in DeepSeek's
+ * context of 1M tokens for the longest answer (MAX_OUTPUT_TOKENS); a test
+ * checks it. Unused room costs nothing, and what is still cut is named in the
+ * summary.
+ */
+export const DIFF_CHARS = 400_000;
+export const BUDGETS = { rules: 80_000, specs: 170_000, code: 380_000 };
+export const FILE_CHARS = 100_000;
 
 /** Lockfiles are long, generated, and say nothing a reviewer can check. */
 const LOCKFILE = /(^|\/)(pnpm-lock\.yaml|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock)$/;
@@ -555,7 +563,7 @@ export async function gatherRepoContext(
   repo,
   ref,
   pr,
-  { files = [], budgets = BUDGETS, perFile = 20_000, maxCited = 12, privatePaths = [] } = {},
+  { files = [], budgets = BUDGETS, perFile = FILE_CHARS, maxCited = 12, privatePaths = [] } = {},
 ) {
   const read = path => readRepoFile(repo, path, ref);
   const dirCache = new Map();
@@ -782,7 +790,7 @@ async function main() {
   // anything that sends text to the model reads it.
   const privatePaths = parsePrivatePaths(env.PRIVATE_PATHS);
   const files = withholdPrivate(await all(`${repo}/pulls/${n}/files`), privatePaths);
-  const maxDiffChars = Number(env.MAX_DIFF_CHARS) || 120_000;
+  const maxDiffChars = Number(env.MAX_DIFF_CHARS) || DIFF_CHARS;
   const { diff, truncated } = joinPatches(files, maxDiffChars);
   const context = {
     ...(await gatherRepoContext(env.GITHUB_REPOSITORY, headSha, pr, { files, privatePaths })),
