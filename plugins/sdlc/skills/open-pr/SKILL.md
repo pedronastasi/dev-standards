@@ -1,6 +1,6 @@
 ---
 name: open-pr
-description: Open a pull request whose body follows the repository's pull request template - `## Why` first, a Verification table with real numbers and spec citations, the human checkboxes answered honestly - after a leak check, and only once the user has seen the body. Use when the user says "open a PR", "create the PR", "raise a pull request", "write the PR description", "ship this branch", or when /sdlc:implement-spec reaches its last step.
+description: Open a pull request whose body follows the repository's pull request template - `## Why` first, a Verification table with real numbers and spec citations, the human checkboxes answered honestly - after a leak check, and only once the user has seen the body, unless /sdlc:fix-issue calls it. Use when the user says "open a PR", "create the PR", "raise a pull request", "write the PR description", "ship this branch", or when /sdlc:implement-spec reaches its last step.
 ---
 
 # Opening a pull request
@@ -31,7 +31,8 @@ first, ideally in a worktree).
    If a PR already exists for the branch, edit it instead of opening another.
 
 2. **Run the leak check** before writing a word of the body.
-   - **Leak words**: get them as the conventions table says, or ask the user.
+   - **Leak words**: get them as the conventions table says, or ask the user
+     (called from `/sdlc:fix-issue`, follow its step 8 instead of asking).
      Then `git log -p origin/main..HEAD | grep -niE 'word1|word2'` — every
      commit, not only the final diff, reaches `main` with merge commits.
    - **Language**: if the table says English only, run
@@ -73,8 +74,11 @@ first, ideally in a worktree).
    (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `ci:`; `!` for a
    breaking change) and an imperative sentence.
 
-6. **Show the title and body to the user and wait.** A PR is visible to
-   everyone with access the moment it exists. Then:
+6. **Show the title and body to the user and wait,** since a PR is visible to
+   everyone with access the moment it exists. Do not wait when
+   `/sdlc:fix-issue` called this skill, or when the user already asked for the
+   PR to be opened without a review of its body. A leak check hit (step 2)
+   stops either way. Then:
 
    ```sh
    git push -u origin HEAD

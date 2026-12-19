@@ -1,6 +1,6 @@
 ---
 name: fix-issue
-description: Take a GitHub issue from open to a reviewed pull request - pick one (or take the number given), fix it in its own worktree from origin/main with the specs and tests that cover it amended, run CI's checks, open the PR with /sdlc:open-pr, then answer the review bot and watch CI until both are clean. Use when the user says "fix issue 59", "pick an issue and fix it", "work through the issues", "handle the review comments", "make the reviewer happy", "watch the PR", or pastes an issues URL.
+description: Take a GitHub issue from open to a reviewed pull request - pick one (or take the number given), fix it in its own worktree from origin/main with the specs and tests that cover it amended, run CI's checks, open the PR with /sdlc:open-pr without asking first, then answer the review bot and watch CI until both are clean. Use when the user says "fix issue 59", "pick an issue and fix it", "work through the issues", "handle the review comments", "make the reviewer happy", "watch the PR", or pastes an issues URL.
 ---
 
 # Fixing an issue, through review
@@ -73,25 +73,37 @@ already clear. Use something else when:
    `--tests` value CI uses. Another value rewrites the index header for
    nothing.
 
-7. **Show the user what changed and ask before committing, pushing or
-   opening the PR,** unless they already asked for all three. Name the issue
-   number, the branch and the result of the checks.
+7. **Go on to the PR without asking.** Running this skill is the user's
+   go-ahead to commit, push this branch, open its PR and reply to its review.
+   It covers nothing else: never a merge, nor a force-push to another branch.
+   Stop and ask only when:
+   - the user asked to see the change before it goes up;
+   - a check fails and the fix for it is outside the issue;
+   - the fix turned out to need a decision the issue does not make;
+   - the leak check finds something.
 
 8. **Commit, rebase, and open the PR.**
    - Run the leak check (the **Leak words** row) over every branch commit.
+     When the row says to ask the user and they gave no words, do not hold the
+     PR for them: search for email addresses, long numbers, phone numbers and
+     tokens, read the diff for anything copied from a real record, and say in
+     the PR that no list of words was searched.
    - Commits: one `docs:` commit for the spec amendments if they stand
      alone, then `fix: <imperative> (#N)`.
    - If `origin/main` moved, run `git rebase origin/main`, then run step 6
      again. The numbers in the PR come from the rebased branch.
-   - Open the PR with `/sdlc:open-pr`, with `Closes #N` in the body. In
-     `## Why`, say what was kept and what was rejected. Under Verification,
-     list what you did not check (a browser, an accessibility scan) as
-     **not run**, with the reason. From here on `<PR>` is the pull request's
-     number, from `gh pr create`'s output; `N` stays the issue's.
+   - Open the PR with `/sdlc:open-pr`, which does not wait for approval when
+     this skill calls it, with `Closes #N` in the body. In `## Why`, say what
+     was kept and what was rejected. Under Verification, list what you did not
+     check (a browser, an accessibility scan) as **not run**, with the reason.
+     From here on `<PR>` is the pull request's number, from `gh pr create`'s
+     output; `N` stays the issue's.
 
-9. **Wait for CI and the review.** Run this as a background command where the
-   harness can (it notifies you when the command exits); otherwise run it in
-   the foreground, and expect it to block for minutes:
+9. **Wait for CI and the review.** Opening the PR is not the end of the run:
+   go straight on to this step, and repeat steps 9 to 11 until step 12 says to
+   stop. Run this as a background command where the harness can (it notifies
+   you when the command exits); otherwise run it in the foreground, and expect
+   it to block for minutes:
 
    ```sh
    until [ "$(gh pr checks <PR> --json bucket -q '[.[]|select(.bucket=="pending")]|length')" = 0 ]; do sleep 20; done
@@ -112,15 +124,18 @@ already clear. Use something else when:
     bot drops a finding that the reply settles. A finding about a missing
     test or the wrong spec citation is a real defect. Never weaken a test, a
     threshold or a spec to silence a finding. Run step 6 again, push, and go
-    back to step 9.
+    back to step 9. A reply alone starts no new review. A non-blocking finding
+    is settled once answered; a blocking one fails the bot's check, so rerun
+    that workflow after replying (`gh run rerun <run id>`). If the bot repeats a finding after two answered rounds,
+    stop and show the user both sides.
 
 11. **Keep the PR body true.** After each fix, update the test counts, the
     citations and `## What changed` with `gh pr edit <PR> --body-file`.
 
 12. **Stop** when every check passes and the review of the head commit has
-    no findings. Never merge: that is the user's call. Report the PR link,
-    what the review raised and how each finding was settled, and anything
-    you left as **not run**.
+    no findings, or only non-blocking ones settled by a reply. Never merge:
+    that is the user's call. Report the PR link, what the review raised and
+    how each finding was settled, and anything you left as **not run**.
 
 ## House rules
 
