@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 (2026-12-19)
+
+## What's Changed
+* feat(sdlc): open the PR from fix-issue without asking first by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/40
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.5.2...v0.6.0
+
 ## 0.5.2 (2026-12-19)
 
 ## What's Changed
