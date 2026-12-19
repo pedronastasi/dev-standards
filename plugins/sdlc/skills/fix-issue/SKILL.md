@@ -34,7 +34,8 @@ already clear. Use something else when:
    Prefer a `bug` with a reproduction, an expected result and the files to
    look at. Skip bot issues (Renovate's Dependency Dashboard) and anything that
    needs a product decision. Tell the user which one you took and why, in one
-   line, and go on unless they asked to choose.
+   line, and go on unless they asked to choose. In a public repository whose
+   **Leak words** row says to ask the user, ask for them now (step 8).
 
 2. **Read the issue in full** (`gh issue view N`): the problem, the
    reproduction, the **expected** result, and the files it names. The
@@ -80,14 +81,18 @@ already clear. Use something else when:
    - the user asked to see the change before it goes up;
    - a check fails and the fix for it is outside the issue;
    - the fix turned out to need a decision the issue does not make;
+   - the repository is public and the leak words are still missing (step 8);
    - the leak check finds something.
 
 8. **Commit, rebase, and open the PR.**
    - Run the leak check (the **Leak words** row) over every branch commit.
-     When the row says to ask the user and they gave no words, do not hold the
-     PR for them: search for email addresses, long numbers, phone numbers and
-     tokens, read the diff for anything copied from a real record, and say in
-     the PR that no list of words was searched.
+     When the row says to ask the user, it depends on who can read the PR
+     (`gh repo view <owner/repo> --json visibility`). In a public repository,
+     ask for the words in step 1, so the run is not held up later, and do not
+     open the PR without an answer. In a private one, do not ask: search for
+     email addresses, long numbers, phone numbers and tokens, read the diff
+     for anything copied from a real record, and say in the PR that no list
+     of words was searched.
    - Commits: one `docs:` commit for the spec amendments if they stand
      alone, then `fix: <imperative> (#N)`.
    - If `origin/main` moved, run `git rebase origin/main`, then run step 6
@@ -126,16 +131,17 @@ already clear. Use something else when:
     threshold or a spec to silence a finding. Run step 6 again, push, and go
     back to step 9. A reply alone starts no new review. A non-blocking finding
     is settled once answered; a blocking one fails the bot's check, so rerun
-    that workflow after replying (`gh run rerun <run id>`). If the bot repeats a finding after two answered rounds,
-    stop and show the user both sides.
+    that workflow after replying (`gh run rerun <run id>`).
 
 11. **Keep the PR body true.** After each fix, update the test counts, the
     citations and `## What changed` with `gh pr edit <PR> --body-file`.
 
 12. **Stop** when every check passes and the review of the head commit has
-    no findings, or only non-blocking ones settled by a reply. Never merge:
-    that is the user's call. Report the PR link, what the review raised and
-    how each finding was settled, and anything you left as **not run**.
+    no findings, or only non-blocking ones settled by a reply. Stop too when
+    the bot repeats a finding you have answered twice, and show the user both
+    sides. Never merge: that is the user's call. Report the PR link, what the
+    review raised and how each finding was settled, and anything you left as
+    **not run**.
 
 ## House rules
 
