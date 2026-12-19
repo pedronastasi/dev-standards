@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.2 (2026-12-19)
+
+## What's Changed
+* fix(deepseek): read large pull requests whole by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/38
+* ci: bump the DeepSeek review to dev-standards#38 by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/37
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.5.1...v0.5.2
+
 ## 0.5.1 (2026-12-18)
 
 ## What's Changed
