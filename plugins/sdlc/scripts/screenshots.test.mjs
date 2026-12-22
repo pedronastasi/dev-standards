@@ -1,9 +1,11 @@
 // skills/screenshots/SKILL.md: what the script checks, draws and publishes.
 // Taking the shots needs a browser and two servers, so no test covers it.
+import { createServer } from 'node:net';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   checkAnswer,
+  freePorts,
   IMAGES_BRANCH,
   isUnchanged,
   parseArgs,
@@ -55,6 +57,21 @@ test('a page that answers an error fails its shot', () => {
   checkAnswer(answer(304), '/');
   // Playwright answers null for a change of hash alone.
   checkAnswer(null, '/#top');
+});
+
+test('the ports are different, and all held until both are chosen', async () => {
+  let open = 0;
+  let most = 0;
+  const counting = () => {
+    const server = createServer();
+    server.once('listening', () => (most = Math.max(most, (open += 1))));
+    server.once('close', () => (open -= 1));
+    return server;
+  };
+  const ports = await freePorts(2, counting);
+  assert.equal(new Set(ports).size, 2);
+  assert.equal(most, 2);
+  assert.equal(open, 0);
 });
 
 test('only two identical pictures count as unchanged', () => {

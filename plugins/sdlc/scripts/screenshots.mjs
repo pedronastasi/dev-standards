@@ -120,22 +120,31 @@ export function renderMarkdown(shots, urlOf) {
 
 // --- capture ----------------------------------------------------------------
 
-const freePort = () =>
-  new Promise((done, fail) => {
-    const server = createServer();
-    server.once('error', fail);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      server.close(() => done(port));
-    });
-  });
+// Ports free on IPv4 and IPv6 alike (`localhost` may be either), all held
+// until every one is chosen, so the two servers never get the same one.
+export async function freePorts(count, open = createServer) {
+  const held = [];
+  try {
+    while (held.length < count)
+      held.push(
+        await new Promise((done, fail) => {
+          const server = open();
+          server.once('error', fail);
+          // No host: every address, both families where the system has both.
+          server.listen(0, () => done(server));
+        }),
+      );
+    return held.map(server => server.address().port);
+  } finally {
+    await Promise.all(held.map(server => new Promise(done => server.close(done))));
+  }
+}
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
 
 // The command runs in its own process group, so stopping it stops what it
 // started (pnpm starts vite) and nothing else.
-async function serve(command, cwd) {
-  const port = await freePort();
+async function serve(command, cwd, port) {
   const child = spawn(command.replaceAll('{port}', String(port)), {
     cwd,
     shell: true,
@@ -158,7 +167,12 @@ async function serve(command, cwd) {
   while (Date.now() < end) {
     if (child.exitCode !== null) break;
     try {
-      if ((await fetch(url)).ok) return { url, stop };
+      // Answered, and still running: a server that died on a taken port
+      // leaves the answer to whatever else listens there.
+      if ((await fetch(url)).ok) {
+        await wait(500);
+        if (child.exitCode === null) return { url, stop };
+      }
     } catch {
       // Not listening yet.
     }
@@ -288,7 +302,9 @@ async function capture(options) {
         shell: true,
         stdio: ['ignore', 'ignore', 'inherit'],
       });
-    for (const cwd of [before, root]) servers.push(await serve(options.serve, cwd));
+    const ports = await freePorts(2);
+    servers.push(await serve(options.serve, before, ports[0]));
+    servers.push(await serve(options.serve, root, ports[1]));
     browser = await launch(playwright.chromium);
 
     const failed = [];
