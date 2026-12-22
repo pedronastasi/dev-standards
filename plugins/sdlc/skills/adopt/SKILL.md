@@ -61,6 +61,9 @@ Play the plan back as a list of files, then write them all without stopping.
    `templates/claude-conventions.md` with every `{{…}}` filled in and every row
    checked against the repository (real commands, real paths). A row that
    names a command the repository does not have is a lie the skills will act on.
+   `{{SCREENSHOTS}}` is, for a frontend, the command that serves it on invented
+   data with `{port}` for its port, then how the address picks a state; `none`
+   for a repository without pages, or without invented data to serve.
 3. **Constitution**: `specs/000-constitution.md` from
    `templates/constitution.md`, keeping only the chosen clauses, renumbered
    C1…Cn without gaps, with `{{PRIVATE_DATA}}` and `{{COPY_LOCATION}}` filled

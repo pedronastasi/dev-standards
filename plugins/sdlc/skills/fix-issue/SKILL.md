@@ -134,7 +134,8 @@ already clear. Use something else when:
     that workflow after replying (`gh run rerun <run id>`).
 
 11. **Keep the PR body true.** After each fix, update the test counts, the
-    citations and `## What changed` with `gh pr edit <PR> --body-file`.
+    citations, the screenshots the fix made out of date
+    (`/sdlc:screenshots`) and `## What changed` with `gh pr edit <PR> --body-file`.
 
 12. **Stop** when every check passes and the review of the head commit has
     no findings, or only non-blocking ones settled by a reply. Stop too when

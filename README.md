@@ -36,6 +36,7 @@ anyone who opens that repository.
 | `/sdlc:adr`            | Pressure-test a decision, then record it                                          |
 | `/sdlc:implement-spec` | Build a `specified` spec in its own worktree, tests citing each Verification item |
 | `/sdlc:open-pr`        | Open a PR whose body follows the template, after a leak check                     |
+| `/sdlc:screenshots`    | Put before-and-after screenshots of a frontend change in its PR                   |
 | `/sdlc:fix-issue`      | Fix a GitHub issue in a worktree, open the PR, and answer the review until clean  |
 | `/sdlc:new-skill`      | Add a skill, in the plugin, in one repository, or personally                      |
 

@@ -29,6 +29,10 @@ through the plugin marketplace in `.claude-plugin/marketplace.json`. It has no
 - `plugins/sdlc/scripts/spec-index.mjs` generates and checks a repository's
   spec index, per `docs/spec-metadata.md`; it runs from the plugin cache and
   from `node-ci.yml`.
+- `plugins/sdlc/scripts/screenshots.mjs` takes a pull request's before-and-after
+  screenshots and publishes them on the repository's `pr-screenshots` branch,
+  per `skills/screenshots/SKILL.md`. It runs from the plugin cache and gets
+  Playwright through `npx`.
 - `.github/scripts/deepseek-review.mjs` is the reviewer's source. It is
   embedded into `deepseek-review.yml` by `embed-review.mjs`, so a caller's pin
   covers the code it runs; edit the `.mjs`, then re-embed.
@@ -54,6 +58,7 @@ means the repository does not have that thing.
 | Checks (CI order) | `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/*.test.mjs' && npx --yes prettier@3 --check .`                                                                          |
 | Checks env        | none                                                                                                                                                                                    |
 | Build             | none                                                                                                                                                                                    |
+| Screenshots       | none                                                                                                                                                                                    |
 | Private data      | Anything from the repositories that adopt the standard: their customers' and users' names, ID and phone numbers, email addresses, orders, `.env` values and private `CLAUDE.md` content |
 | Leak words        | Ask the user for the names, ID numbers and phone numbers to search for; none are stored on disk                                                                                         |
 | Language          | English for everything in the repository (C2); there is no user-facing copy in another language                                                                                         |

@@ -17,6 +17,7 @@ means the repository does not have that thing.
 | Checks (CI order)  | `pnpm typecheck && pnpm lint && pnpm format:check && pnpm test:coverage`    |
 | Checks env         | none                                                                        |
 | Build              | `pnpm build`                                                                |
+| Screenshots        | {{SCREENSHOTS}}                                                             |
 | Private data       | {{PRIVATE_DATA}}                                                            |
 | Leak words         | {{LEAK_WORDS}}                                                              |
 | Language           | {{LANGUAGE}}                                                                |
