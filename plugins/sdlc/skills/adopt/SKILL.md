@@ -108,14 +108,16 @@ Play the plan back as a list of files, then write them all without stopping.
     `/sdlc:open-pr`.
 13. **Protect `main`**, once the repository is on GitHub (ADR-0003). List what is
     there first: `gh api repos/<owner>/<repo>/rulesets` and
-    `gh api repos/<owner>/<repo>/branches/main/protection`. With neither, and
+    `gh api repos/<owner>/<repo>/branches/<default>/protection`, where
+    `<default>` is what `gh api repos/<owner>/<repo> --jq .default_branch`
+    prints. With neither, and
     the user's OK, create the ruleset:
     `gh api -X POST repos/<owner>/<repo>/rulesets --input <templates>/ruleset.json`.
     Where rules exist, change them to match instead of adding a second set, and
     never drop a stricter one without asking. Offer to require the repository's
     CI checks and `DeepSeek Review`, by the names a finished pull request
     shows; DeepSeek skips bots, so an admin has to bypass for Renovate's. Check
-    the result with `gh api repos/<owner>/<repo>/rules/branches/main`.
+    the result with `gh api repos/<owner>/<repo>/rules/branches/<default>`.
 
 ## House rules
 

@@ -98,7 +98,8 @@ The rule is a repository setting, created from
 [`ruleset.json`](plugins/sdlc/skills/adopt/templates/ruleset.json):
 
 ```sh
-gh api -X POST repos/<owner>/<repo>/rulesets --input ruleset.json
+gh api -X POST repos/<owner>/<repo>/rulesets \
+  --input plugins/sdlc/skills/adopt/templates/ruleset.json
 ```
 
 Private repositories in an organisation without GitHub Advanced Security pass
