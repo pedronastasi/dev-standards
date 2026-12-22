@@ -1,6 +1,6 @@
 ---
 name: adopt
-description: Bring a repository up to the shared development standard - CLAUDE.md with a Conventions table, a constitution, specs and ADR folders, the pull request template, CI and release workflows calling the shared reusable ones, Renovate extending the shared preset, release-please, and the sdlc plugin enabled for everyone who opens the repo. Use when the user says "adopt the standard", "set up SDLC here", "bring this repo up to standard", "add specs and ADRs to this repo", or starts reviving an older repository.
+description: Bring a repository up to the shared development standard - CLAUDE.md with a Conventions table, a constitution, specs and ADR folders, the pull request template, CI and release workflows calling the shared reusable ones, Renovate extending the shared preset, release-please, the sdlc plugin enabled for everyone who opens the repo, and a protected main branch. Use when the user says "adopt the standard", "set up SDLC here", "bring this repo up to standard", "add specs and ADRs to this repo", or starts reviving an older repository.
 ---
 
 # Adopting the standard in a repository
@@ -106,6 +106,18 @@ Play the plan back as a list of files, then write them all without stopping.
 11. **Format** with the repository's formatter, if it has one.
 12. **Commit** as `chore: adopt the shared development standard`, then offer
     `/sdlc:open-pr`.
+13. **Protect `main`**, once the repository is on GitHub (ADR-0003). List what is
+    there first: `gh api repos/<owner>/<repo>/rulesets` and
+    `gh api repos/<owner>/<repo>/branches/<default>/protection`, where
+    `<default>` is what `gh api repos/<owner>/<repo> --jq .default_branch`
+    prints. With neither, and
+    the user's OK, create the ruleset:
+    `gh api -X POST repos/<owner>/<repo>/rulesets --input <templates>/ruleset.json`.
+    Where rules exist, change them to match instead of adding a second set, and
+    never drop a stricter one without asking. Offer to require the repository's
+    CI checks and `DeepSeek Review`, by the names a finished pull request
+    shows; DeepSeek skips bots, so an admin has to bypass for Renovate's. Check
+    the result with `gh api repos/<owner>/<repo>/rules/branches/<default>`.
 
 ## House rules
 

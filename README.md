@@ -91,6 +91,17 @@ repository's workflows, so a change here reaches a repository when its pin
 moves, not on the next run. A caller that passes `standards-ref` moves it
 in the same pull request, by hand if Renovate did not.
 
+`main` changes only through a pull request with one approval; admins can bypass
+that, from a pull request only
+([ADR-0003](docs/adr/0003-main-takes-reviewed-pull-requests-and-admins-can-bypass.md)).
+The rule is a repository setting, created from
+[`ruleset.json`](plugins/sdlc/skills/adopt/templates/ruleset.json):
+
+```sh
+gh api -X POST repos/<owner>/<repo>/rulesets \
+  --input plugins/sdlc/skills/adopt/templates/ruleset.json
+```
+
 Private repositories in an organisation without GitHub Advanced Security pass
 `codeql: false`. Semgrep still runs there: its open rules for JavaScript,
 TypeScript, React and Node.js need no account, and any finding fails the
