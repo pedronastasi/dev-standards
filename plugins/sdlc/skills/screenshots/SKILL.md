@@ -68,7 +68,8 @@ them: the script leaves out a shot that is the same on both sides.
    ```
 
    `<plugin>` is two directories above this skill's base directory. A `✗` line
-   is a shot that failed, often a step's selector that the base lacks: use
+   is a shot that failed: a page that answered an error, or, often, a step's
+   selector that the base lacks: use
    `only: "after"` if the state is new, or fix the selector. `=` is a shot that
    did not change: if it should have, the change does not work there.
 

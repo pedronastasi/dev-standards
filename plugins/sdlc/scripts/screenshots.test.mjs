@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  checkAnswer,
   IMAGES_BRANCH,
   isUnchanged,
   parseArgs,
@@ -44,6 +45,16 @@ test('shots are checked before anything starts', () => {
   refuses({ steps: [{ click: 'a', press: 'Enter' }] }, /step/);
   assert.throws(() => readShots([aShot(), aShot()]), /twice/);
   assert.throws(() => readShots([]), /list/);
+});
+
+test('a page that answers an error fails its shot', () => {
+  const answer = status => ({ status: () => status });
+  assert.throws(() => checkAnswer(answer(404), '/new'), /404.*only: "after"/);
+  assert.throws(() => checkAnswer(answer(500), '/'), /500/);
+  checkAnswer(answer(200), '/');
+  checkAnswer(answer(304), '/');
+  // Playwright answers null for a change of hash alone.
+  checkAnswer(null, '/#top');
 });
 
 test('only two identical pictures count as unchanged', () => {

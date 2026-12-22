@@ -201,6 +201,16 @@ async function launch(chromium) {
   );
 }
 
+// An error page is no picture of the change: the shot fails, as a missing
+// selector does. A page only the branch has is marked `only: "after"`.
+export function checkAnswer(response, path) {
+  const status = response?.status() ?? 0;
+  if (status >= 400)
+    throw new Error(
+      `${path} answered ${status}; if only the branch has it, mark the shot only: "after"`,
+    );
+}
+
 async function runStep(page, step) {
   const [[action, value]] = Object.entries(step);
   if (action === 'click') await page.locator(value).click();
@@ -223,7 +233,7 @@ async function shoot(browser, url, shot, file) {
       await page.evaluate(() => document.fonts.ready.then(() => {}));
       await page.waitForTimeout(300);
     };
-    await page.goto(url + shot.path);
+    checkAnswer(await page.goto(url + shot.path), shot.path);
     await settle();
     for (const step of shot.steps) await runStep(page, step);
     if (shot.steps.length > 0) await settle();
