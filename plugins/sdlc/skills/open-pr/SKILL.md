@@ -53,13 +53,20 @@ first, ideally in a worktree).
    check you did not run goes in the table as **not run**, with the reason.
    Never leave a cell blank, and never fill one in from memory.
 
-4. **Draft the body** from `.github/pull_request_template.md`, read fresh each
+4. **Take the screenshots** when the branch changes what a page looks like and
+   the **Screenshots** row is not `none`: follow `/sdlc:screenshots`. Take and
+   read them now; publish them with the PR, in step 7, since publishing puts
+   them in the repository. When they could not be taken, the body says **not
+   taken** and why.
+
+5. **Draft the body** from `.github/pull_request_template.md`, read fresh each
    time. Write it to the scratchpad, not the repository.
    - Delete every `<!-- -->` prompt; they are instructions to the author.
    - `## Why` first: the problem, the constraint or the decision, and what was
      rejected. Someone who thinks the change is wrong must be able to point at
      the sentence they disagree with. Restating the diff fails that test.
    - `## What changed`: short bullets that orient a reader in the diff.
+   - `## Screenshots`: from step 4. Delete it when no page changed.
    - `## Verification`: the template's table with real results. For a
      behavioural change, list the spec's `§ Verification` items and the test
      that proves each one.
@@ -70,29 +77,30 @@ first, ideally in a worktree).
      unticked box with an explanation beats a false tick.
    - End with the attribution line from the session's instructions, if any.
 
-5. **Title** = the commit subject carrying the change: a conventional prefix
+6. **Title** = the commit subject carrying the change: a conventional prefix
    (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `ci:`; `!` for a
    breaking change) and an imperative sentence.
 
-6. **Show the title and body to the user and wait,** since a PR is visible to
+7. **Show the title and body to the user and wait,** since a PR is visible to
    everyone with access the moment it exists. Do not wait when
    `/sdlc:fix-issue` called this skill, or when the user already asked for the
    PR to be opened without a review of its body. A leak check hit (step 2)
-   stops either way. Then:
+   stops either way. Then publish the screenshots, if any, put their Markdown
+   in the body, and open it:
 
    ```sh
    git push -u origin HEAD
    gh pr create --base main --title "<title>" --body-file <scratchpad>/pr-body.md
    ```
 
-7. **If the branch implements a spec**, add `pr: N` to its frontmatter,
+8. **If the branch implements a spec**, add `pr: N` to its frontmatter,
    regenerate the index with spec-index, commit
    `docs: record PR N in spec NNN`, and push.
 
 ## House rules
 
-- No real customer data, screenshots, `.env` values or credentials in the
-  body. It is the one surface `.gitignore` cannot protect. If a bug needs an
+- No real customer data, `.env` values or credentials in the body or in its
+  screenshots. It is the one surface `.gitignore` cannot protect. If a bug needs an
   example, invent one.
 - No checklist of things CI already runs, and no "Test plan" list of boxes.
 
