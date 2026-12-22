@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 (2026-12-22)
+
+## What's Changed
+* feat(sdlc): put before-and-after screenshots in frontend pull requests by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/43
+* chore(deps): update github actions by @renovate[bot] in https://github.com/pedronastasi/dev-standards/pull/42
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.6.0...v0.7.0
+
 ## 0.6.0 (2026-12-19)
 
 ## What's Changed
