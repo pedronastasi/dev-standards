@@ -102,6 +102,14 @@ gh api -X POST repos/<owner>/<repo>/rulesets \
   --input plugins/sdlc/skills/adopt/templates/ruleset.json
 ```
 
+GitHub deletes a pull request's branch when it merges, and points any open pull
+request based on that branch at the one it merged into. This is a repository
+setting too:
+
+```sh
+gh api -X PATCH repos/<owner>/<repo> -F delete_branch_on_merge=true
+```
+
 Private repositories in an organisation without GitHub Advanced Security pass
 `codeql: false`. Semgrep still runs there: its open rules for JavaScript,
 TypeScript, React and Node.js need no account, and any finding fails the

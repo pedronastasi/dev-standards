@@ -118,6 +118,10 @@ Play the plan back as a list of files, then write them all without stopping.
     CI checks and `DeepSeek Review`, by the names a finished pull request
     shows; DeepSeek skips bots, so an admin has to bypass for Renovate's. Check
     the result with `gh api repos/<owner>/<repo>/rules/branches/<default>`.
+14. **Delete branches on merge**, with the user's OK, as in step 13:
+    `gh api -X PATCH repos/<owner>/<repo> -F delete_branch_on_merge=true`. The
+    answer must show `"delete_branch_on_merge": true`. Branches merged before
+    stay; list them and ask before deleting any.
 
 ## House rules
 
