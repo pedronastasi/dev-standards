@@ -1,6 +1,6 @@
 ---
 name: open-pr
-description: Open a pull request whose body follows the repository's pull request template - `## Why` first, a Verification table with real numbers and spec citations, the human checkboxes answered honestly - after a leak check, and only once the user has seen the body, unless /sdlc:fix-issue calls it. Use when the user says "open a PR", "create the PR", "raise a pull request", "write the PR description", "ship this branch", or when /sdlc:implement-spec reaches its last step.
+description: Open a pull request whose body follows the repository's pull request template - `## Why` first, a Verification table with real numbers and spec citations, the human checkboxes answered honestly - after a leak check, without asking first, share its link, and then loop every 2 minutes on the review and CI until the reviewer is happy. Use when the user says "open a PR", "create the PR", "raise a pull request", "write the PR description", "ship this branch", or when /sdlc:implement-spec reaches its last step.
 ---
 
 # Opening a pull request
@@ -31,10 +31,15 @@ first, ideally in a worktree).
    If a PR already exists for the branch, edit it instead of opening another.
 
 2. **Run the leak check** before writing a word of the body.
-   - **Leak words**: get them as the conventions table says, or ask the user
-     (called from `/sdlc:fix-issue`, follow its step 8 instead of asking).
-     Then `git log -p origin/main..HEAD | grep -niE 'word1|word2'` — every
-     commit, not only the final diff, reaches `main` with merge commits.
+   - **Leak words**: get them as the conventions table says. When the row says
+     to ask the user, it depends on who can read the PR
+     (`gh repo view --json visibility`). In a public repository, ask, unless
+     they gave the words earlier in the session. In a private one, do not ask:
+     search for email addresses, long numbers, phone numbers and tokens, read
+     the diff for anything copied from a real record, and say in the PR that
+     no list of words was searched. With words, run
+     `git log -p origin/main..HEAD | grep -niE 'word1|word2'`: every commit,
+     not only the final diff, reaches `main` with merge commits.
    - **Language**: if the table says English only, run
      `git diff origin/main...HEAD | grep -nP '^\+.*[\x{A1}\x{BF}\x{C0}-\x{FF}]'`
      and check each hit is in a path the table allows.
@@ -81,12 +86,12 @@ first, ideally in a worktree).
    (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `ci:`; `!` for a
    breaking change) and an imperative sentence.
 
-7. **Show the title and body to the user and wait,** since a PR is visible to
-   everyone with access the moment it exists. Do not wait when
-   `/sdlc:fix-issue` called this skill, or when the user already asked for the
-   PR to be opened without a review of its body. A leak check hit (step 2)
-   stops either way. Then publish the screenshots, if any, put their Markdown
-   in the body, and open it:
+7. **Open it without asking.** Running this skill is the user's go-ahead to
+   push this branch, open its PR and answer its review; never to merge. Do not
+   show the body and wait, unless the user asked to see it first. Stop only for
+   a leak check hit or missing leak words (step 2), or a check that fails
+   (step 3). Publish the screenshots, if any, put their Markdown in the body,
+   and open it:
 
    ```sh
    git push -u origin HEAD
@@ -96,6 +101,35 @@ first, ideally in a worktree).
 8. **If the branch implements a spec**, add `pr: N` to its frontmatter,
    regenerate the index with spec-index, commit
    `docs: record PR N in spec NNN`, and push.
+
+9. **Share the link**: the PR's full URL, as soon as it is open, with one line
+   on what it changes and any check that was **not run**.
+
+10. **Loop until the reviewer is happy.** Skip this step when
+    `/sdlc:fix-issue` called this skill, since it waits for the review itself,
+    and when the run only edited the body of a PR that was already open: that
+    asks for no pushes. Invoke
+    the `loop` skill with these arguments, naming every PR opened in this run:
+
+    ```
+    2m handle <PR URL> until the reviewer is happy, as steps 9 to 12 of /sdlc:fix-issue say
+    ```
+
+    One loop covers every open PR of the session: if one is already running,
+    replace it with one that names them all. On each tick:
+    - read the checks and the review as step 9 of `/sdlc:fix-issue` does, but
+      without its wait: if either is still running for the head commit, end the
+      tick;
+    - answer the findings, run the checks and push, as its steps 10 and 11 say.
+      Look for the siblings of a finding before pushing, so that one push
+      settles them all;
+    - drop a PR from the loop when its step 12 says to stop, or when the PR is
+      merged or closed. Once none is left, stop the loop and report each link,
+      what the review raised and how each finding was settled.
+
+    Where the harness has no `loop` skill, follow steps 9 to 12 of
+    `/sdlc:fix-issue` in this run instead. A repository with no review bot
+    loops on its checks alone.
 
 ## House rules
 

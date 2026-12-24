@@ -90,7 +90,9 @@ Never implement in the shared checkout.
    feat: let users export their data as CSV (spec 003)
    ```
 
-10. **Open the PR with `/sdlc:open-pr`.** It records the PR number in the spec.
+10. **Open the PR with `/sdlc:open-pr`.** It opens the PR without asking,
+    records its number in the spec, shares the link, and loops until the
+    reviewer is happy.
 
 ## House rules
 

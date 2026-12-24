@@ -97,8 +97,9 @@ already clear. Use something else when:
      alone, then `fix: <imperative> (#N)`.
    - If `origin/main` moved, run `git rebase origin/main`, then run step 6
      again. The numbers in the PR come from the rebased branch.
-   - Open the PR with `/sdlc:open-pr`, which does not wait for approval when
-     this skill calls it, with `Closes #N` in the body. In `## Why`, say what
+   - Open the PR with `/sdlc:open-pr`, with `Closes #N` in the body. It opens
+     the PR without asking, and leaves the review to this skill's step 9 rather
+     than starting a loop of its own. In `## Why`, say what
      was kept and what was rejected. Under Verification, list what you did not
      check (a browser, an accessibility scan) as **not run**, with the reason.
      From here on `<PR>` is the pull request's number, from `gh pr create`'s
