@@ -9,3 +9,4 @@ record that supersedes it.
 | [0001](0001-skills-read-conventions-instead-of-being-copied.md)         | Shared skills read each repository's conventions instead of being copied into it | accepted |
 | [0002](0002-deploys-wait-for-ci-and-take-releases-only.md)              | Deploys wait for CI and take releases only                                       | accepted |
 | [0003](0003-main-takes-reviewed-pull-requests-and-admins-can-bypass.md) | `main` takes reviewed pull requests, and admins can bypass                       | accepted |
+| [0004](0004-production-takes-releases-only.md)                          | Production takes releases only                                                   | accepted |
