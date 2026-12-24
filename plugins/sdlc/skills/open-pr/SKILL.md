@@ -123,6 +123,12 @@ first, ideally in a worktree).
     - answer the findings, run the checks and push, as its steps 10 and 11 say.
       Look for the siblings of a finding before pushing, so that one push
       settles them all;
+    - when a check fails and no finding explains it, read its log. If the branch
+      caused it, fix it. If not (an outage, a flaky job, a failure already on
+      `main`), rerun it once with `gh run rerun <run id> --failed`. If it fails
+      again, or the fix needs a decision or a change outside the PR, drop the PR
+      from the loop and tell the user which check fails and why. Push nothing
+      just to try again;
     - drop a PR from the loop when its step 12 says to stop, or when the PR is
       merged or closed. Once none is left, stop the loop and report each link,
       what the review raised and how each finding was settled.
