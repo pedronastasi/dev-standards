@@ -1,6 +1,6 @@
 ---
 name: adopt
-description: Bring a repository up to the shared development standard - CLAUDE.md with a Conventions table, a constitution, specs and ADR folders, the pull request template, CI and release workflows calling the shared reusable ones, Renovate extending the shared preset, release-please, the sdlc plugin enabled for everyone who opens the repo, and a protected main branch. Use when the user says "adopt the standard", "set up SDLC here", "bring this repo up to standard", "add specs and ADRs to this repo", or starts reviving an older repository.
+description: Bring a repository up to the shared development standard - CLAUDE.md with a Conventions table, a constitution, specs and ADR folders, the pull request template, CI and release workflows calling the shared reusable ones, Renovate extending the shared preset, release-please, the sdlc plugin enabled for everyone who opens the repo, and a protected main branch. In a repository that already adopted, audits it against the current standard and lists the gaps. Use when the user says "adopt the standard", "set up SDLC here", "bring this repo up to standard", "add specs and ADRs to this repo", "audit this repo against the standard", "what is missing from the standard here", or starts reviving an older repository.
 ---
 
 # Adopting the standard in a repository
@@ -14,7 +14,8 @@ plugin exists to prevent.
 ## When it applies
 
 A repository with no `## Conventions` table in its `CLAUDE.md`. If the table
-exists, the repository has adopted already; fix individual gaps instead.
+exists, the repository has adopted already: do not scaffold it again, follow
+[Auditing a repository that adopted](#auditing-a-repository-that-adopted).
 
 Adopting is **scaffolding only**. Migrating the code (a TypeScript port, new
 tooling, removing a leaked secret) is separate work, done afterwards in its own
@@ -41,7 +42,9 @@ Then ask, in one `AskUserQuestion` round, skipping what the reading answers:
    does user-facing copy in another language live?
 4. **Does it deploy, publish a package, or neither, on release?** A deploy
    gets `deploy.yml`; a package gets a publish job in `release.yml`. Both
-   decide the release-please `release-type`.
+   decide the release-please `release-type`. If it deploys, ask too whether a
+   person promotes to production after a test environment: that gets
+   `promote.yml`.
 5. **Is the repository public, or private in an organisation?** Private
    organisation repositories without GitHub Advanced Security cannot run
    CodeQL (`codeql: false`), and need "Allow GitHub Actions to create and
@@ -94,6 +97,13 @@ Play the plan back as a list of files, then write them all without stopping.
    Never gate a deploy on `release_created`; that does not wait for CI. A
    repository that publishes a package keeps its publish job in `release.yml`,
    gated on `release_created`, as the template shows (ADR-0002).
+   A repository that promotes to production by hand gets
+   `.github/workflows/promote.yml` from `templates/workflows/promote.yml`,
+   which refuses a commit that is not a release (ADR-0004). Fill
+   `{{READ_TEST_SHA}}` with the command that prints the commit the test
+   environment recorded after its last healthy deploy, and
+   `{{PRE_RELEASE_SHA}}` with the commit production runs now if no release
+   names it, or with nothing.
 9. **Renovate**: `renovate.json` from `templates/renovate.json`, adding only
    rules this repository needs beyond the shared preset.
 10. **Plugin for everyone**: merge `templates/claude-settings.json` into
@@ -122,6 +132,47 @@ Play the plan back as a list of files, then write them all without stopping.
     `gh api -X PATCH repos/<owner>/<repo> -F delete_branch_on_merge=true`. The
     answer must show `"delete_branch_on_merge": true`. Branches merged before
     stay; list them and ask before deleting any.
+
+## Auditing a repository that adopted
+
+The standard grows after a repository adopts it, and nothing tells the
+repository. The audit finds what it is missing. It changes nothing, in files or
+in settings, until the user approves the gaps to close.
+
+1. **Read `origin/main`**, after a `git fetch`, not the working tree, and this
+   skill's templates and ADRs from the newest plugin version:
+   `claude plugin marketplace update dev-standards` if the installed one is
+   behind. Settings come from `gh api`.
+2. **Check each row**, and give the evidence: a file and line, or what the
+   API answered.
+
+   | Area          | What the standard asks                                                                                                                                                         |
+   | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+   | Conventions   | Every key of `templates/claude-conventions.md`, each value true: its paths exist and its commands run                                                                          |
+   | Constitution  | Present, with the clauses numbered without gaps                                                                                                                                |
+   | Indexes       | spec-index `--check` passes; every ADR has a row in the ADR index                                                                                                              |
+   | CI            | `ci.yml` calls `node-ci.yml`; `deepseek.yml` is there and its `DEEPSEEK_API_KEY` secret exists, in the repository or the organisation                                          |
+   | Releases      | `release.yml`, `release-please-config.json` and the manifest exist, Actions may open pull requests, and releases have in fact been published                                   |
+   | Deploys       | `deploy.yml` waits for CI and gates on `is-newest-release` (ADR-0002); nothing deploys on a plain push to `main`                                                               |
+   | Promotions    | The production workflow gates on `is-release` and fails on any other commit but one named pre-release exception, gone once production has a release to roll back to (ADR-0004) |
+   | Pins          | Every `uses:` names a full commit; those calling dev-standards are not behind a change this repository needs                                                                   |
+   | Renovate      | `renovate.json` extends the shared preset                                                                                                                                      |
+   | Plugin        | `.claude/settings.json` offers the marketplace and enables `sdlc`; no local copy of a shared skill                                                                             |
+   | Pull requests | The template has `## Why` and a Verification table naming the repository's real checks                                                                                         |
+   | `main`        | A ruleset or protection that matches `templates/ruleset.json` or is stricter (ADR-0003); `delete_branch_on_merge` is on                                                        |
+
+3. **Tell a gap from a decision.** A difference the repository explains, in an
+   ADR, a spec, its conventions table or a comment, is a decision: list it
+   apart, with where it is explained. A row that does not apply, such as
+   Deploys in a library, is reported as that, not as a gap. A row you could
+   not check, for lack of access, is reported as not checked, never as met.
+4. **Report**: the gaps first, worst first, each with its evidence, what it
+   lets go wrong and the step above that closes it; then the decisions, then
+   what already matches, in one line.
+5. **Close what the user picks**, following that step. A gap that changes
+   behaviour, such as what a deploy ships, goes through `/sdlc:spec` first,
+   since a spec may require today's behaviour. Settings need the user's OK one
+   by one, as in steps 13 and 14.
 
 ## House rules
 
