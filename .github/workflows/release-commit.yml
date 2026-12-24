@@ -1,8 +1,8 @@
 name: Release commit (reusable)
 
-# Tells a deploy whether a commit is a release (ADR-0002). Called from each
-# repository's own .github/workflows/deploy.yml, which runs once CI completes
-# on main and deploys only a release:
+# Tells a deploy or a promotion whether a commit is a release (ADR-0002,
+# ADR-0004). Called from each repository's own .github/workflows/deploy.yml,
+# which runs once CI completes on main and deploys only a release:
 #
 #   on:
 #     workflow_run: { workflows: [CI], types: [completed], branches: [main] }
@@ -22,8 +22,11 @@ name: Release commit (reusable)
 # CI results can arrive out of order, so an older release's CI may complete
 # after a newer one deployed: `is-newest-release` is 'true' only for a
 # release no newer release on the branch follows, and gating on it keeps the
-# older one from deploying over the newer. An API error fails the job instead
-# of reading as "not a release".
+# older one from deploying over the newer. A promotion to production gates on
+# `is-release` instead, so it can roll back to an older release. A commit that
+# is not on the branch is no release: an open release PR's own commit modifies
+# the manifest too. An API error fails the job instead of reading as "not a
+# release".
 
 on:
   workflow_call:
@@ -42,7 +45,7 @@ on:
         default: main
     outputs:
       is-release:
-        description: "'true' when the commit is a release, 'false' otherwise."
+        description: "'true' when the commit is a release on the branch, 'false' otherwise."
         value: ${{ jobs.check.outputs.is-release }}
       is-newest-release:
         description: "'true' when the commit is a release and no newer release follows it on the branch."
@@ -83,6 +86,19 @@ jobs:
             echo "::notice::$SHA is not a release; only releases deploy."
             exit 0
           fi
+
+          # A promotion can be handed any commit. "ahead" or "identical": the
+          # branch contains this one.
+          contained=$(gh api "repos/$GITHUB_REPOSITORY/compare/$SHA...$BRANCH" \
+            --jq .status)
+          case "$contained" in
+            identical | ahead) ;;
+            *)
+              echo "is-release=false" >> "$GITHUB_OUTPUT"
+              echo "is-newest-release=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::$SHA is not on $BRANCH, so it is not a release."
+              exit 0 ;;
+          esac
           echo "is-release=true" >> "$GITHUB_OUTPUT"
 
           # The newest commit on the branch that touches the manifest. GitHub's

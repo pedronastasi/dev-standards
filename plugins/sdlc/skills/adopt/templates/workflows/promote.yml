@@ -1,0 +1,68 @@
+name: Promote to production
+
+# Ships a release to production, by hand (ADR-0004 of dev-standards). Empty
+# promotes what the test environment runs; an older release's commit rolls back
+# to it. A commit that is not a release on main is refused.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'Commit of the release to promote. Leave empty to promote what the test environment runs now.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - id: resolve
+        env:
+          REQUESTED_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          sha="$REQUESTED_SHA"
+          # When empty, read the commit the test environment recorded after its
+          # last healthy deploy. How is the repository's own.
+          if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::No commit to promote: pass a full SHA."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: resolve
+    uses: pedronastasi/dev-standards/.github/workflows/release-commit.yml@main
+    with: { sha: '${{ needs.resolve.outputs.sha }}' }
+
+  # Fails, rather than skips, so a refused promotion never reads as a success.
+  refuse:
+    needs: [resolve, release]
+    if: ${{ needs.release.outputs.is-release != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          echo "::error::$SHA is not a release on main; only releases reach production."
+          exit 1
+
+  promote:
+    needs: [resolve, release]
+    # is-release, not is-newest-release: rolling back promotes an older one.
+    if: ${{ needs.release.outputs.is-release == 'true' }}
+    runs-on: ubuntu-latest
+    # One promotion at a time, in a group of its own: in the deploy's group, a
+    # waiting deploy would cancel a waiting promotion.
+    concurrency:
+      group: ${{ github.workflow }}-promote
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ needs.resolve.outputs.sha }}' }
+
+      # The repository's promotion steps go here.

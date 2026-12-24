@@ -31,7 +31,7 @@ anyone who opens that repository.
 
 | Skill                  | Use it to                                                                         |
 | ---------------------- | --------------------------------------------------------------------------------- |
-| `/sdlc:adopt`          | Bring a repository up to the standard: conventions, constitution, CI, release     |
+| `/sdlc:adopt`          | Bring a repository up to the standard, or audit one that adopted it for gaps      |
 | `/sdlc:spec`           | Settle what a spec must say through an interview, then write it                   |
 | `/sdlc:adr`            | Pressure-test a decision, then record it                                          |
 | `/sdlc:implement-spec` | Build a `specified` spec in its own worktree, tests citing each Verification item |
@@ -76,6 +76,10 @@ jobs:
 A deploy never gates on release-please's `release_created`: that runs when
 the release PR merges, without waiting for CI on the release commit
 ([ADR-0002](docs/adr/0002-deploys-wait-for-ci-and-take-releases-only.md)).
+
+A promotion to production takes releases only too, older ones included so it
+can roll back: it asks the same workflow for `is-release` and refuses any other
+commit ([ADR-0004](docs/adr/0004-production-takes-releases-only.md)).
 
 ```json
 // renovate.json
