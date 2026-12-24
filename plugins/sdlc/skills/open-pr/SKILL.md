@@ -106,11 +106,13 @@ first, ideally in a worktree).
    on what it changes and any check that was **not run**.
 
 10. **Loop until the reviewer is happy.** Skip this step when
-    `/sdlc:fix-issue` called this skill: it waits for the review itself. Invoke
+    `/sdlc:fix-issue` called this skill, since it waits for the review itself,
+    and when the run only edited the body of a PR that was already open: that
+    asks for no pushes. Invoke
     the `loop` skill with these arguments, naming every PR opened in this run:
 
     ```
-    2m handle <PR URL> until the reviewer is happy, as steps 10 to 12 of /sdlc:fix-issue say
+    2m handle <PR URL> until the reviewer is happy, as steps 9 to 12 of /sdlc:fix-issue say
     ```
 
     One loop covers every open PR of the session: if one is already running,
@@ -121,9 +123,9 @@ first, ideally in a worktree).
     - answer the findings, run the checks and push, as its steps 10 and 11 say.
       Look for the siblings of a finding before pushing, so that one push
       settles them all;
-    - stop the loop when its step 12 says to, or when the PR is merged or
-      closed, and report the link, what the review raised and how each finding
-      was settled.
+    - drop a PR from the loop when its step 12 says to stop, or when the PR is
+      merged or closed. Once none is left, stop the loop and report each link,
+      what the review raised and how each finding was settled.
 
     Where the harness has no `loop` skill, follow steps 9 to 12 of
     `/sdlc:fix-issue` in this run instead. A repository with no review bot
