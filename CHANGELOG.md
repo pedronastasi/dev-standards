@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0 (2026-12-24)
+
+## What's Changed
+* feat(sdlc): protect main in every repository that adopts the standard by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/45
+* feat(sdlc): delete branches on merge in every adopting repository by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/47
+* fix(ci): retry the gitleaks download in the secrets job by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/48
+* feat: let production take releases only, and audit adopted repositories by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/49
+* feat(sdlc): open pull requests without asking, then loop until the review is clean by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/50
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.7.0...v0.8.0
+
 ## 0.7.0 (2026-12-22)
 
 ## What's Changed
