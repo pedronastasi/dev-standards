@@ -41,14 +41,18 @@ _Enforced by:_ review; for the DeepSeek reviewer, a test that fails when
 the workflow's embedded copy differs from `deepseek-review.mjs`.
 _Rationale:_ ADR-0001 — copies drifted by a hundred lines within weeks.
 
-## C4. The reviewer never leaks what a caller keeps private
+## C4. The reviewer never leaks what a repository keeps private
 
 The DeepSeek review sends nothing from a caller's `private-paths` to the
-model: a changed file there is named, never diffed, read or cited. It runs on
-`pull_request`, never `pull_request_target`, so a fork never sees the caller's
-`DEEPSEEK_API_KEY`.
+model: a changed file there is named, never diffed, read or cited, and no tool
+the model uses can read, search or list it. The same holds for the private
+paths of any other repository it reads, and one that does not declare them is
+not read. What it reads in a repository never reaches a more visible one. It
+runs on `pull_request`, never `pull_request_target`, so a fork never sees the
+caller's `DEEPSEEK_API_KEY`.
 
 _Enforced by:_ `.github/scripts/deepseek-review.test.mjs`; review of any change
-to the workflow's triggers.
+to the workflow's triggers. Detailed in spec 001.
 _Rationale:_ every adopting repository sends its code to a third-party model
-through this workflow; one leak here leaks in all of them.
+through this workflow; one leak here leaks in all of them. Reworded by ADR-0005
+when the model got tools.
