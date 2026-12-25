@@ -150,6 +150,40 @@ resting on what the model recalls of a library or a vendor's API is posted as
 non-blocking. So a spec that relies on a third-party contract should quote it,
 with its source and the date it was read.
 
+**What it can look up.** The model may also search, list and read other files
+of the repository, at the pull request's head commit, through three read-only
+tools: the callers of a changed function, say. `max-tool-calls` limits it (40 by
+default) and `0` turns it off. The summary names every file it read this way.
+What the tools refuse, and every limit, is in
+[spec 001](specs/001-the-reviewer-explores-code.md). It means that **any file
+outside the private paths can reach the model**, so check that list first.
+
+**Reading other repositories.** When a change touches something two repositories
+share, such as an API and its client, the model may also read the other one. It
+may read any repository with the same owner (organization or user) as the one the
+pull request is in, and never another owner's. Each repository opts in with a
+`.github/deepseek-private-paths` file on its default branch: its private paths in
+the syntax below, or only a comment line such as `# nothing private` when it has
+none. Without that file it is not read, and the summary says so.
+
+Public repositories need nothing else. Private ones need a GitHub App on the
+owner's account whose only permission is **Contents: read-only**, given the
+repositories that may be read; its ID and private key go in two secrets:
+
+```yaml
+jobs:
+  review:
+    uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@<sha>
+    secrets:
+      deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
+      app-id: ${{ secrets.REVIEWER_APP_ID }}
+      app-private-key: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
+```
+
+`read-repositories` narrows this to a list of `owner/name`, one per line, or
+turns it off with `none`. A public repository reads only public ones and never
+uses the App.
+
 **Private paths.** Content that must never reach the model, such as a tenant's
 config, is listed in the caller's `private-paths` input, one path per line:
 
@@ -162,6 +196,10 @@ jobs:
         config/
         evals/
 ```
+
+The same list can live in the repository's own `.github/deepseek-private-paths`
+file instead, which also covers it when another repository's review reads it;
+the two are added together. No tool can read, find or list what is there.
 
 A changed file under one of them is listed by name only: no diff, no full text.
 It is never read as a cited spec, and the summary names it as withheld. A
