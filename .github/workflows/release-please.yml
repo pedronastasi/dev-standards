@@ -4,8 +4,16 @@ name: Release Please (reusable)
 #
 #   jobs:
 #     release:
-#       uses: pedronastasi/dev-standards/.github/workflows/release-please.yml@main
+#       uses: pedronastasi/dev-standards/.github/workflows/release-please.yml@<sha>
 #       permissions: { contents: write, pull-requests: write }
+#       secrets:
+#         app-client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+#         app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+#
+# The two secrets are optional and name a GitHub App that opens the release PR.
+# Without them GITHUB_TOKEN opens it, and GitHub holds that PR's checks until
+# someone selects "Approve workflows to run"; merged before that, they end as
+# failures that ran nothing (ADR-0006).
 #
 # A package's publish job gates on `release_created` in the caller. Deploys
 # do not: this workflow does not wait for CI
@@ -15,12 +23,21 @@ name: Release Please (reusable)
 # Kept apart from CI on purpose: CI runs on pull requests from forks with
 # `contents: read`; merging the two would hand it write access.
 #
-# On an organisation repository, release-please can only open its release PR
+# Without the App, an organisation repository's release PR is opened only
 # when Settings → Actions → General → "Allow GitHub Actions to create and
 # approve pull requests" is on.
 
 on:
   workflow_call:
+    secrets:
+      app-client-id:
+        description: >-
+          The client ID of a GitHub App with read and write access to contents
+          and pull requests, installed on the calling repository.
+        required: false
+      app-private-key:
+        description: A private key of that App, in PEM format.
+        required: false
     outputs:
       release_created:
         value: ${{ jobs.release-please.outputs.release_created }}
@@ -39,10 +56,25 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
       version: ${{ steps.release.outputs.version }}
+    env:
+      # A step's `if` cannot read secrets. Either one counts, so a half-set pair
+      # fails here instead of quietly going back to GITHUB_TOKEN.
+      HAS_APP: ${{ secrets.app-client-id != '' || secrets.app-private-key != '' }}
     steps:
+      # A token for the calling repository only, revoked when the job ends.
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        if: env.HAS_APP == 'true'
+        with:
+          client-id: ${{ secrets.app-client-id }}
+          private-key: ${{ secrets.app-private-key }}
+          permission-contents: write
+          permission-pull-requests: write
+
       # No checkout: the action works through the API, not the worktree.
       - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5
         id: release
         with:
+          token: ${{ steps.app.outputs.token || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json

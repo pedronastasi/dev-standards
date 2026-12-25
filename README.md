@@ -119,9 +119,40 @@ Private repositories in an organisation without GitHub Advanced Security pass
 TypeScript, React and Node.js need no account, and any finding fails the
 build. A line reviewed as safe is marked `// nosemgrep: <rule id>` with the
 reason beside it, rather than switching the rule off; `semgrep-rules` changes
-the packs and `semgrep: false` skips the scan. For release-please to open release PRs there, switch on
-Settings → Actions → General → "Allow GitHub Actions to create and approve
-pull requests".
+the packs and `semgrep: false` skips the scan.
+
+### The release pull request's checks
+
+GitHub holds the checks of a pull request opened with `GITHUB_TOKEN` until
+someone selects **Approve workflows to run** on it. A release PR merged before
+that shows failed runs with no jobs, which `gh run view` puts down to a
+"workflow file issue". To have them run on their own, let a GitHub App open the
+release PR ([ADR-0006](docs/adr/0006-a-github-app-opens-the-release-pull-request.md)):
+
+1. Create a GitHub App on the account that owns the repositories, with
+   **Contents** and **Pull requests** both read and write, and no webhook.
+   Install it on the repositories that release. An App that is not public
+   installs only on the account that owns it, so another account needs its own.
+2. Store its client ID and a private key as the secrets
+   `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`.
+3. Pass them in `release.yml`:
+
+```yaml
+jobs:
+  release:
+    uses: pedronastasi/dev-standards/.github/workflows/release-please.yml@<sha>
+    permissions: { contents: write, pull-requests: write }
+    secrets:
+      app-client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+```
+
+Tags and releases the App creates also start workflows that listen for them,
+which `GITHUB_TOKEN`'s do not.
+
+Without the App, an organisation repository also needs Settings → Actions →
+General → "Allow GitHub Actions to create and approve pull requests" on for
+release-please to open its PR.
 
 ### DeepSeek review in pull requests
 

@@ -89,7 +89,10 @@ Play the plan back as a list of files, then write them all without stopping.
 8. **Releases**: `.github/workflows/release.yml` from
    `templates/workflows/release.yml`, plus `release-please-config.json` and
    `.release-please-manifest.json` from `templates/`, with the current
-   `package.json` version in the manifest. A repository that deploys gets
+   `package.json` version in the manifest. The release PR's checks wait for
+   a person's approval until a GitHub App opens it (dev-standards README, "The
+   release pull request's checks"); tell the user, since the App and its
+   secrets cannot be added from a branch. A repository that deploys gets
    `.github/workflows/deploy.yml` from `templates/workflows/deploy.yml`: it
    runs once CI passes on `main` and deploys only a release (ADR-0002). Move
    any existing deploy steps into its `deploy` job, and any step every green
@@ -146,20 +149,20 @@ in settings, until the user approves the gaps to close.
 2. **Check each row**, and give the evidence: a file and line, or what the
    API answered.
 
-   | Area          | What the standard asks                                                                                                                                                         |
-   | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-   | Conventions   | Every key of `templates/claude-conventions.md`, each value true: its paths exist and its commands run                                                                          |
-   | Constitution  | Present, with the clauses numbered without gaps                                                                                                                                |
-   | Indexes       | spec-index `--check` passes; every ADR has a row in the ADR index                                                                                                              |
-   | CI            | `ci.yml` calls `node-ci.yml`; `deepseek.yml` is there and its `DEEPSEEK_API_KEY` secret exists, in the repository or the organisation                                          |
-   | Releases      | `release.yml`, `release-please-config.json` and the manifest exist, Actions may open pull requests, and releases have in fact been published                                   |
-   | Deploys       | `deploy.yml` waits for CI and gates on `is-newest-release` (ADR-0002); nothing deploys on a plain push to `main`                                                               |
-   | Promotions    | The production workflow gates on `is-release` and fails on any other commit but one named pre-release exception, gone once production has a release to roll back to (ADR-0004) |
-   | Pins          | Every `uses:` names a full commit; those calling dev-standards are not behind a change this repository needs                                                                   |
-   | Renovate      | `renovate.json` extends the shared preset                                                                                                                                      |
-   | Plugin        | `.claude/settings.json` offers the marketplace and enables `sdlc`; no local copy of a shared skill                                                                             |
-   | Pull requests | The template has `## Why` and a Verification table naming the repository's real checks                                                                                         |
-   | `main`        | A ruleset or protection that matches `templates/ruleset.json` or is stricter (ADR-0003); `delete_branch_on_merge` is on                                                        |
+   | Area          | What the standard asks                                                                                                                                                                                                                                          |
+   | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Conventions   | Every key of `templates/claude-conventions.md`, each value true: its paths exist and its commands run                                                                                                                                                           |
+   | Constitution  | Present, with the clauses numbered without gaps                                                                                                                                                                                                                 |
+   | Indexes       | spec-index `--check` passes; every ADR has a row in the ADR index                                                                                                                                                                                               |
+   | CI            | `ci.yml` calls `node-ci.yml`; `deepseek.yml` is there and its `DEEPSEEK_API_KEY` secret exists, in the repository or the organisation                                                                                                                           |
+   | Releases      | `release.yml`, `release-please-config.json` and the manifest exist, Actions may open pull requests, releases have in fact been published, and the release PR's checks run without approval (`release.yml` passes the release App's secrets, to a pinned commit) |
+   | Deploys       | `deploy.yml` waits for CI and gates on `is-newest-release` (ADR-0002); nothing deploys on a plain push to `main`                                                                                                                                                |
+   | Promotions    | The production workflow gates on `is-release` and fails on any other commit but one named pre-release exception, gone once production has a release to roll back to (ADR-0004)                                                                                  |
+   | Pins          | Every `uses:` names a full commit; those calling dev-standards are not behind a change this repository needs                                                                                                                                                    |
+   | Renovate      | `renovate.json` extends the shared preset                                                                                                                                                                                                                       |
+   | Plugin        | `.claude/settings.json` offers the marketplace and enables `sdlc`; no local copy of a shared skill                                                                                                                                                              |
+   | Pull requests | The template has `## Why` and a Verification table naming the repository's real checks                                                                                                                                                                          |
+   | `main`        | A ruleset or protection that matches `templates/ruleset.json` or is stricter (ADR-0003); `delete_branch_on_merge` is on                                                                                                                                         |
 
 3. **Tell a gap from a decision.** A difference the repository explains, in an
    ADR, a spec, its conventions table or a comment, is a decision: list it
