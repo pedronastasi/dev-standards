@@ -11,11 +11,13 @@ jobs:
   release:
     uses: pedronastasi/dev-standards/.github/workflows/release-please.yml@main
     permissions: { contents: write, pull-requests: write }
-    # A GitHub App opens the release PR so its checks run on their own. Without
-    # these two secrets someone approves them on each one (dev-standards ADR-0006).
-    secrets:
-      app-client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
-      app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+    # With a GitHub App the release PR's checks run on their own; without it,
+    # someone approves them on each one (dev-standards ADR-0006). Uncomment once
+    # the secrets exist and Renovate has pinned `uses:` above to a commit: the
+    # key can write, so it never goes to a ref that can move.
+    # secrets:
+    #   app-client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+    #   app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
   # Deploys go in deploy.yml, not here: this workflow does not wait for CI on
   # the release commit (ADR-0002 of dev-standards). A package's publish job
