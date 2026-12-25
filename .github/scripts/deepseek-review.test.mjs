@@ -1136,6 +1136,13 @@ test('at the limit of text in all, exploring ends in a review (specs/001 V2)', a
   assert.equal(result.verdict, 'Fine.');
 });
 
+test('a pull request that leaves no room is reviewed without tools, and says why (specs/001 V2)', async () => {
+  const { result, seen } = await reviewShop({ limits: { totalChars: 0 }, turns: [says(CLEAN)] });
+  assert.equal(seen.model.length, 1);
+  assert.ok(!('tools' in seen.model[0]));
+  assert.equal(result.stopped, 'the pull request left no room to read more');
+});
+
 test('when time runs out, exploring ends in a review (specs/001 V2)', async () => {
   const stop = new AbortController();
   const { result } = await reviewShop({

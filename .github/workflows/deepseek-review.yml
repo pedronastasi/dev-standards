@@ -1368,6 +1368,7 @@ jobs:
 
             /** Which limit was reached, or '' while there is room. */
             const limitReached = () => {
+              if (limits.totalChars < MIN_ROOM) return 'the pull request left no room to read more';
               if (used.calls >= limits.calls) return `its limit of ${limits.calls} tool calls was reached`;
               if (limits.totalChars - used.chars < MIN_ROOM) return 'its limit of text to read was reached';
               return signal?.aborted ? 'its time ran out' : '';
@@ -1699,9 +1700,9 @@ jobs:
             const pr = await github(`${repo}/pulls/${n}`);
             // A private file is listed by name only: its patch is withheld here, before
             // anything that sends text to the model reads it.
-            const declared = await readRepoFile(env.GITHUB_REPOSITORY, PRIVATE_PATHS_FILE, headSha);
+            const declared = (await readRepoFile(env.GITHUB_REPOSITORY, PRIVATE_PATHS_FILE, headSha)).trim();
             if (declared && !declaredPrivatePaths(declared))
-              throw new Error(`${PRIVATE_PATHS_FILE} is empty, or uses a pattern the review cannot match`);
+              throw new Error(`${PRIVATE_PATHS_FILE} uses a pattern the review cannot match`);
             const privatePaths = [
               ...parsePrivatePaths(env.PRIVATE_PATHS),
               ...(declared ? [PRIVATE_PATHS_FILE, ...declaredPrivatePaths(declared)] : []),
@@ -1766,7 +1767,11 @@ jobs:
               const room = CONTEXT_CHARS - sent.length - PROMPT_ROOM;
               tools = createTools(own, {
                 others,
-                limits: { ...TOOL_LIMITS, calls, totalChars: Math.min(TOOL_LIMITS.totalChars, room) },
+                limits: {
+                  ...TOOL_LIMITS,
+                  calls,
+                  totalChars: Math.max(0, Math.min(TOOL_LIMITS.totalChars, room)),
+                },
                 signal,
               });
             }

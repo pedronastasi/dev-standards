@@ -56,7 +56,8 @@ file which does not exist gets.
 is empty, or uses syntax the reviewer does not match (`!`, `?`, `[`, `{`, `\`):
 a pattern understood wrongly would leak. A repository with nothing private says
 so with a comment line. The file itself is never shown to the model. In the pull
-request's own repository, a file with such a pattern fails the review.
+request's own repository, a file with such a pattern fails the review, and an empty one
+adds nothing to `private-paths`.
 
 ## Every repository of the same owner may be read, and no other
 
