@@ -10,9 +10,9 @@ described is **not** in the code yet.
 on every run rather than declared. A spec marked `implemented` with no citing
 test fails the check.
 
-| Spec                                                                  | Status    | Implemented | PR  | Tests | Constitution | ADRs   |
-| --------------------------------------------------------------------- | --------- | ----------- | --- | ----- | ------------ | ------ |
-| [000 — Constitution](000-constitution.md)                             | standing  | —           | —   | 1     | —            | —      |
-| [001 — The Reviewer Explores Code](001-the-reviewer-explores-code.md) | specified | —           | —   | 1     | C1, C3, C4   | [0005] |
+| Spec                                                                  | Status      | Implemented | PR  | Tests | Constitution | ADRs   |
+| --------------------------------------------------------------------- | ----------- | ----------- | --- | ----- | ------------ | ------ |
+| [000 — Constitution](000-constitution.md)                             | standing    | —           | —   | 1     | —            | —      |
+| [001 — The Reviewer Explores Code](001-the-reviewer-explores-code.md) | implemented | 2026-12-25  | #53 | 1     | C1, C3, C4   | [0005] |
 
 [0005]: ../docs/adr/0005-the-reviewer-explores-code-with-read-only-tools.md

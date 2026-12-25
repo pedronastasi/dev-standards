@@ -1,5 +1,7 @@
 ---
-status: specified
+status: implemented
+implemented: 2026-12-25
+pr: 53
 constitution: [C1, C3, C4]
 adr: [0005]
 ---
@@ -53,7 +55,8 @@ file which does not exist gets.
 **Another repository without that file is not read.** Neither is one whose file
 is empty, or uses syntax the reviewer does not match (`!`, `?`, `[`, `{`, `\`):
 a pattern understood wrongly would leak. A repository with nothing private says
-so with a comment line. The file itself is never shown to the model.
+so with a comment line. The file itself is never shown to the model. In the pull
+request's own repository, a file with such a pattern fails the review.
 
 ## Another repository is read only when the caller lists it
 
