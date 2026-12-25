@@ -4,7 +4,7 @@ name: Release Please (reusable)
 #
 #   jobs:
 #     release:
-#       uses: pedronastasi/dev-standards/.github/workflows/release-please.yml@main
+#       uses: pedronastasi/dev-standards/.github/workflows/release-please.yml@<sha>
 #       permissions: { contents: write, pull-requests: write }
 #       secrets:
 #         app-client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
