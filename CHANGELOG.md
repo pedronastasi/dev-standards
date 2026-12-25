@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.1 (2026-12-25)
+
+## What's Changed
+* ci: bump the DeepSeek review to dev-standards#53 by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/55
+* ci: bump the DeepSeek review to dev-standards#53 by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/54
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.9.0...v0.9.1
+
 ## 0.9.0 (2026-12-25)
 
 ## What's Changed
