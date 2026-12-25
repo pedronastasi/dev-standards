@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 (2026-12-25)
+
+## What's Changed
+* fix(sdlc): end the review loop on a check it cannot fix by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/51
+* feat(deepseek): let the reviewer read and search code with tools by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/53
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.8.0...v0.9.0
+
 ## 0.8.0 (2026-12-24)
 
 ## What's Changed
