@@ -158,28 +158,31 @@ What the tools refuse, and every limit, is in
 [spec 001](specs/001-the-reviewer-explores-code.md). It means that **any file
 outside the private paths can reach the model**, so check that list first.
 
-**Reading other repositories.** Off unless the caller lists them:
+**Reading other repositories.** When a change touches something two repositories
+share, such as an API and its client, the model may also read the other one. It
+may read any repository with the same owner (organization or user) as the one the
+pull request is in, and never another owner's. Each repository opts in with a
+`.github/deepseek-private-paths` file on its default branch: its private paths in
+the syntax below, or only a comment line such as `# nothing private` when it has
+none. Without that file it is not read, and the summary says so.
+
+Public repositories need nothing else. Private ones need a GitHub App on the
+owner's account whose only permission is **Contents: read-only**, given the
+repositories that may be read; its ID and private key go in two secrets:
 
 ```yaml
 jobs:
   review:
     uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@<sha>
-    with:
-      read-repositories: |
-        acme/contracts
     secrets:
       deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
       app-id: ${{ secrets.REVIEWER_APP_ID }}
       app-private-key: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
 ```
 
-Each listed repository needs a `.github/deepseek-private-paths` file on its
-default branch, with its private paths in the syntax below, or only a comment
-line such as `# nothing private` when it has none. Without it the repository is
-not read. A private one also needs a GitHub App whose only permission is
-**Contents: read-only**, installed on that repository; its ID and private key
-go in the two secrets. A public caller reads only public repositories and never
-uses the App. The summary says which repositories could not be read, and why.
+`read-repositories` narrows this to a list of `owner/name`, one per line, or
+turns it off with `none`. A public repository reads only public ones and never
+uses the App.
 
 **Private paths.** Content that must never reach the model, such as a tenant's
 config, is listed in the caller's `private-paths` input, one path per line:

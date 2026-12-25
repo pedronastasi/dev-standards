@@ -20,7 +20,7 @@ name: DeepSeek Review (reusable)
 # blocking finding stands. It reads its own earlier comment and the replies
 # people wrote since, so a point that was answered or fixed is not raised again;
 # it lists at most `max-findings` points. The model may read more of the
-# repository, and of others listed in `read-repositories`, through read-only
+# repository, and of others with the same owner, through read-only
 # tools (specs/001-the-reviewer-explores-code.md). It runs on the ordinary
 # `pull_request` event, never `pull_request_target`, so the repository's
 # DEEPSEEK_API_KEY is never exposed to a fork. Needs a DEEPSEEK_API_KEY secret
@@ -65,10 +65,12 @@ on:
         default: 40
       read-repositories:
         description: >-
-          Other repositories the model may read, as `owner/name`, one per line,
-          at most 10. Each must declare its private paths in its own
-          `.github/deepseek-private-paths`, and be at least as visible as this
-          one. A private one also needs the GitHub App below.
+          Which other repositories of this one's owner the model may read. Empty
+          means all of them, `none` turns it off, and a list of `owner/name`,
+          one per line, narrows it. Another owner's is never read. Each must
+          declare its private paths in its own `.github/deepseek-private-paths`,
+          and be at least as visible as this one. Private ones also need the
+          GitHub App below.
         type: string
         default: ''
     secrets:
@@ -77,9 +79,9 @@ on:
         required: true
       app-id:
         description: >-
-          The ID of a GitHub App with read-only contents, installed on the
-          private repositories in `read-repositories`. Never used by a public
-          repository.
+          The ID of a GitHub App with read-only contents, installed on this
+          repository's owner. The private repositories it was given there can be
+          read. Never used by a public repository.
         required: false
       app-private-key:
         description: A private key of that App, in PEM format.
@@ -143,8 +145,8 @@ jobs:
           // library or a vendor's API is downgraded to non-blocking. The summary names
           // what the review read, and what it cut, left out or could not find.
           //
-          // The model may also read more of the repository, and of others the caller
-          // lists, through three read-only tools: specs/001-the-reviewer-explores-code.md.
+          // The model may also read more of the repository, and of others with the same
+          // owner, through three read-only tools: specs/001-the-reviewer-explores-code.md.
           //
           // The workflow runs a copy of this file embedded in it, so a caller's pin on
           // the workflow pins the reviewer too. After editing this file, run
@@ -239,18 +241,27 @@ jobs:
 
           /** Added to the system prompt when the model has tools. */
           export function toolsPrompt(own, others, limits) {
+            const elsewhere = others
+              ? `
+          The tools also read the repositories in <repositories>, which have the same
+          owner: pass "repository" as it is written there. Look in one only when the
+          change touches something the two share: an API and its client, a schema, a
+          message or an event, a name, port, URL, probe or variable that both must agree
+          on, or a spec that cites the other repository. Search there for the shared name,
+          and report a finding when the change breaks the other side. Do not look
+          elsewhere by habit. You can open ${limits.repositories} of them.
+          `
+              : '';
             return `
 
           You also have tools that read code: search_text, list_files and read_file. They
-          read ${own} at this pull request's head commit${
-              others.length ? `, and these other repositories: ${others.join(', ')}` : ''
-            }. So
+          read ${own} at this pull request's head commit. So
           a file missing from <repo_context> is not one you cannot see: when a finding
           depends on it, such as the callers of a changed function or a contract the
           change must keep, read it before you report. Read only what this pull request
           needs, then answer with the JSON. You have ${limits.calls} calls, at most
           ${thousands(limits.callChars)} characters each and ${thousands(limits.totalChars)} in all.
-          ${EXPLORED_RULES}`;
+          ${elsewhere}${EXPLORED_RULES}`;
           }
 
           const EXPLORED_RULES = `
@@ -392,6 +403,7 @@ jobs:
             withheld = [],
             explored = [],
             refused = [],
+            note = '',
             stopped = '',
           }) {
             const list = paths => paths.map(p => `\`${p}\``).join(', ');
@@ -412,6 +424,7 @@ jobs:
               parts.push(
                 `Repositories not read: ${refused.map(r => `\`${r.name}\` (${r.why})`).join(', ')}.`,
               );
+            if (note) parts.push(`Other repositories: ${note}.`);
             if (stopped) parts.push(`Exploring stopped early: ${stopped}.`);
             return parts.join(' ');
           }
@@ -721,10 +734,13 @@ jobs:
             return res.json();
           }
 
-          async function all(path) {
+          /** Every page of a list; `key` names it when GitHub wraps the list in an object. */
+          async function all(path, { token, key } = {}) {
             const items = [];
             for (let page = 1; page <= 30; page++) {
-              const batch = await github(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`);
+              const url = `${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`;
+              const data = await github(url, { token });
+              const batch = key ? data[key] : data;
               items.push(...batch);
               if (batch.length < 100) break;
             }
@@ -917,7 +933,7 @@ jobs:
 
           // The tools that read code. They know nothing of a pull request or of the
           // model's API, so another agent can use them: openRepository and
-          // openRepositories say what may be read, createTools reads it.
+          // findRepositories say what may be read, createTools reads it.
 
           /** An error whose message is ours, so it is safe to show the model. */
           export class ToolError extends Error {}
@@ -1017,93 +1033,167 @@ jobs:
             return repo.visibility === 'internal' ? 'internal' : 'private';
           }
 
-          /** A GitHub App's token for one repository, with read-only contents and nothing else. */
-          async function installationToken(app, name) {
+          /** A JWT that proves to GitHub that a request comes from the App. */
+          function appJwt(app) {
             const part = value => Buffer.from(JSON.stringify(value)).toString('base64url');
             const now = Math.floor(Date.now() / 1000);
             const unsigned = `${part({ alg: 'RS256', typ: 'JWT' })}.${part({ iat: now - 60, exp: now + 540, iss: app.id })}`;
             const signature = createSign('RSA-SHA256').update(unsigned).sign(app.privateKey, 'base64url');
-            const jwt = `${unsigned}.${signature}`;
-            const { id } = await github(`/repos/${name}/installation`, { token: jwt });
-            const { token } = await github(`/app/installations/${id}/access_tokens`, {
-              method: 'POST',
-              token: jwt,
-              body: { repositories: [name.split('/')[1]], permissions: { contents: 'read' } },
-            });
-            return token;
+            return `${unsigned}.${signature}`;
           }
 
-          /** The most other repositories one review opens. */
-          export const MAX_REPOSITORIES = 10;
+          const ownerOf = name => name.split('/')[0].toLowerCase();
+          const sameName = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
-          /** The repositories a caller lists, one per line or comma-separated. */
+          /**
+           * The App on one owner's account: the repositories it was given there, and a
+           * read-only token for one of them. Throws when it is not installed there.
+           */
+          async function appOn(owner, app) {
+            const installations = await all('/app/installations', { token: appJwt(app) });
+            const installation = installations.find(i => sameName(i.account?.login, owner));
+            if (!installation) throw new Error('the App is not installed on this owner');
+            const mint = async body => {
+              const path = `/app/installations/${installation.id}/access_tokens`;
+              return (await github(path, { method: 'POST', token: appJwt(app), body })).token;
+            };
+            // Enough to list them, and to read none.
+            const token = await mint({ permissions: { metadata: 'read' } });
+            return {
+              repositories: await all('/installation/repositories', { token, key: 'repositories' }),
+              tokenFor: name =>
+                mint({
+                  repositories: [name.split('/')[1]],
+                  permissions: { contents: 'read', metadata: 'read' },
+                }),
+            };
+          }
+
+          /** The most repositories the model is told of, the last pushed to first. */
+          export const MAX_OFFERED = 100;
+
+          /**
+           * The caller's `read-repositories`: '' for every repository of the owner,
+           * `none` for no other one, or the only ones to read, one per line or
+           * comma-separated. A list with nothing but notes means none.
+           */
           export function parseRepositories(text) {
-            const names = String(text ?? '')
+            const entries = String(text ?? '')
               .split(/[\n,]/)
               .map(name => name.trim())
-              .filter(name => name && !name.startsWith('#'));
-            return [...new Set(names)];
+              .filter(Boolean);
+            const names = [...new Set(entries.filter(name => !name.startsWith('#')))];
+            const off = entries.length > 0 && (!names.length || names.some(n => sameName(n, 'none')));
+            return { off, only: off || !names.length ? undefined : names };
           }
 
           /**
-           * Opens the other repositories a caller lists, and says why each of the rest is
-           * refused. One is opened only when it can be read, is at least as visible as
-           * the caller, and declares its private paths. `caller` is GitHub's own record
-           * of the calling repository; `app` is optional, and never used for a public one.
+           * The other repositories a review may open: those with the same owner as
+           * `caller`, GitHub's own record of the repository the pull request is in, that
+           * are at least as visible as it. `only` narrows them and can add none. `app` is
+           * optional, and never used for a public caller; without it only public ones are
+           * found. It never throws.
+           *
+           * Returns `available` (name and description), `open(name)`, which gives one
+           * for the tools or throws a ToolError, `refused`, which open() adds to, and a
+           * `note` for the summary when fewer could be found than there may be.
            */
-          export async function openRepositories(names, { caller, app, signal }) {
-            const open = [];
-            const refused = [];
+          export async function findRepositories({ caller, only, app, signal }) {
+            const callerName = caller.full_name;
+            const owner = ownerOf(callerName);
             const callerRank = VISIBILITY[visibilityOf(caller)] ?? VISIBILITY.public;
-            const useApp = Boolean(app) && callerRank > VISIBILITY.public;
-            for (const [i, name] of names.entries()) {
-              const refuse = why => refused.push({ name: name.replace(/`/g, ''), why });
-              if (i >= MAX_REPOSITORIES) {
-                refuse(`only the first ${MAX_REPOSITORIES} are read`);
-                continue;
-              }
-              if (!/^[A-Za-z0-9-]+\/(?!\.{1,2}$)[\w.-]+$/.test(name)) {
-                refuse('not an owner/name');
-                continue;
-              }
-              if (name.toLowerCase() === caller?.full_name?.toLowerCase()) continue;
-              try {
-                // Without the App on it, a repository may still be public.
-                const token = useApp ? await installationToken(app, name).catch(() => undefined) : undefined;
-                const repo = await github(`/repos/${name}`, { token }).catch(() => undefined);
-                if (repo?.full_name?.toLowerCase() !== name.toLowerCase()) {
-                  refuse(
-                    callerRank > VISIBILITY.public && !app
-                      ? 'it cannot be read, and no GitHub App was given'
-                      : 'it cannot be read',
-                  );
-                  continue;
-                }
-                if ((VISIBILITY[visibilityOf(repo)] ?? VISIBILITY.private) > callerRank) {
-                  // To a public caller, say no more than of one that does not exist.
-                  refuse(callerRank ? 'fewer people can see it than this one' : 'it cannot be read');
-                  continue;
-                }
-                const head = await github(`/repos/${name}/git/ref/heads/${encodePath(repo.default_branch)}`, {
-                  token,
+            const mayRead = repo =>
+              typeof repo?.full_name === 'string' &&
+              ownerOf(repo.full_name) === owner &&
+              (VISIBILITY[visibilityOf(repo)] ?? VISIBILITY.private) <= callerRank;
+            const refused = [];
+            const refuse = (name, why) => {
+              refused.push({ name: name.replace(/`/g, ''), why });
+              return new ToolError(`The repository ${name} cannot be read: ${why}.`);
+            };
+
+            let note = '';
+            let installed;
+            if (callerRank > VISIBILITY.public) {
+              const onlyPublic = 'only public ones could be read, since';
+              if (!app) note = `${onlyPublic} no GitHub App was given`;
+              else
+                installed = await appOn(owner, app).catch(() => {
+                  note = `${onlyPublic} the GitHub App could not be used`;
                 });
-                const { sha } = head.object;
-                const paths = declaredPrivatePaths(await readRepoFile(name, PRIVATE_PATHS_FILE, sha, token));
-                if (!paths) {
-                  refuse(`it has no usable \`${PRIVATE_PATHS_FILE}\``);
-                  continue;
-                }
-                const hidden = path => path === PRIVATE_PATHS_FILE || isPrivate(path, paths);
-                open.push(openRepository({ name, sha, token, hidden, signal }));
-              } catch {
-                refuse('GitHub failed while it was opened');
-              }
             }
-            return { open, refused };
+            const list =
+              caller.owner?.type === 'Organization'
+                ? `/orgs/${owner}/repos?type=public`
+                : `/users/${owner}/repos?type=owner`;
+            const visible = await all(list).catch(() => {
+              note ||= 'GitHub failed to list the public ones';
+              return [];
+            });
+            const found = new Map();
+            for (const repo of [...(installed?.repositories ?? []), ...visible]) {
+              if (!mayRead(repo) || sameName(repo.full_name, callerName)) continue;
+              if (only && !only.some(name => sameName(name, repo.full_name))) continue;
+              const key = repo.full_name.toLowerCase();
+              if (!found.has(key)) found.set(key, repo);
+            }
+            for (const name of only ?? []) {
+              if (sameName(name, callerName) || found.has(name.toLowerCase())) continue;
+              if (!/^[\w.-]+\/[\w.-]+$/.test(name)) refuse(name, 'not an owner/name');
+              else if (ownerOf(name) !== owner) refuse(name, 'it has another owner');
+              else refuse(name, 'it cannot be read');
+            }
+            const byPush = [...found.values()].sort((a, b) =>
+              String(b.pushed_at ?? '').localeCompare(String(a.pushed_at ?? '')),
+            );
+            if (byPush.length > MAX_OFFERED)
+              note = [note, `only the ${MAX_OFFERED} last pushed to were offered, of ${byPush.length}`]
+                .filter(Boolean)
+                .join('; ');
+            const available = byPush.slice(0, MAX_OFFERED).map(repo => ({
+              name: repo.full_name,
+              description: squash(repo.description).replace(/[<>]/g, '').slice(0, 100),
+            }));
+
+            async function open(name) {
+              let repo;
+              let files;
+              try {
+                const inApp = installed?.repositories.some(r => sameName(r.full_name, name));
+                const token = inApp ? await installed.tokenFor(name) : undefined;
+                // Asked again, since a name may now lead to a renamed or transferred
+                // repository, or one whose visibility changed.
+                repo = await github(`/repos/${name}`, { token });
+                if (mayRead(repo) && sameName(repo.full_name, name)) {
+                  const branch = encodePath(repo.default_branch);
+                  const { sha } = (await github(`/repos/${name}/git/ref/heads/${branch}`, { token })).object;
+                  const paths = declaredPrivatePaths(
+                    await readRepoFile(name, PRIVATE_PATHS_FILE, sha, token),
+                  );
+                  if (paths) {
+                    const hidden = path => path === PRIVATE_PATHS_FILE || isPrivate(path, paths);
+                    files = openRepository({ name, sha, token, hidden, signal });
+                  }
+                } else repo = undefined;
+              } catch {
+                throw refuse(name, 'GitHub failed while it was opened');
+              }
+              if (!repo) throw refuse(name, 'it cannot be read');
+              if (!files) throw refuse(name, `it has no usable \`${PRIVATE_PATHS_FILE}\``);
+              return files;
+            }
+            return { available, open, refused, refuse, note };
           }
 
-          /** How much one review may explore: calls, and characters per call and in all. */
-          export const TOOL_LIMITS = { calls: 40, callChars: 30_000, totalChars: 200_000 };
+          /** The repositories the model may open, as text for its request. */
+          export function repositoriesText(available) {
+            if (!available.length) return '';
+            const lines = available.map(r => (r.description ? `${r.name}: ${r.description}` : r.name));
+            return `\n\n<repositories>\n${lines.join('\n')}\n</repositories>`;
+          }
+
+          /** How much one review may explore: calls, characters per call and in all, other repositories. */
+          export const TOOL_LIMITS = { calls: 40, callChars: 30_000, totalChars: 200_000, repositories: 5 };
           const MAX_MATCHES = 100;
           const MATCH_CHARS = 300;
           /** With less room than this a result is not worth a call. */
@@ -1244,17 +1334,38 @@ jobs:
           };
 
           /**
-           * The tools over a set of repositories, the first being the default. `run`
-           * answers one call and never throws; `material` is every file text returned so
+           * The tools over one repository, the default, and over `others`, as
+           * findRepositories gives them: each is opened when a call first names it, up to
+           * the limit. `run` answers one call and never throws; `material` is every file text returned so
            * far, by path, or by `owner/name:path` for a repository that is not `own`.
            */
-          export function createTools(repositories, { limits = TOOL_LIMITS, signal } = {}) {
+          export function createTools(own, { others, limits = TOOL_LIMITS, signal } = {}) {
             const material = new Map();
             /** The labels in `material` that come from a repository that is not `own`. */
             const foreign = new Set();
             const results = [];
             const used = { calls: 0, chars: 0 };
-            const names = repositories.map(r => r.name);
+            const available = others?.available ?? [];
+            /** Each other repository a call named, by name: the promise of opening it. */
+            const opening = new Map();
+            let opened = 0;
+
+            async function open(name) {
+              const max = limits.repositories ?? TOOL_LIMITS.repositories;
+              if (opened >= max) throw others.refuse(name, `the limit of ${max} repositories was reached`);
+              const repo = await others.open(name);
+              opened++;
+              return repo;
+            }
+
+            function repositoryNamed(name) {
+              if (name === undefined || name === null || sameName(name, own.name)) return own;
+              const known = available.find(r => sameName(r.name, name))?.name;
+              if (!known) throw new ToolError('That repository is not one this review may read.');
+              if (!opening.has(known)) opening.set(known, open(known));
+              return opening.get(known);
+            }
+
             /** Which limit was reached, or '' while there is room. */
             const limitReached = () => {
               if (used.calls >= limits.calls) return `its limit of ${limits.calls} tool calls was reached`;
@@ -1273,9 +1384,7 @@ jobs:
               }
               if (!args || typeof args !== 'object' || Array.isArray(args))
                 throw new ToolError('The arguments must be an object.');
-              const repo = repositories.find(r => r.name === (args.repository ?? names[0]));
-              if (!repo)
-                throw new ToolError(`That repository cannot be read. These can: ${names.join(', ')}.`);
+              const repo = await repositoryNamed(args.repository);
               const result = tool.run(await repo.files(), args, room);
               for (const [path, text] of result.material) {
                 const label = repo.own ? path : `${repo.name}:${path}`;
@@ -1295,17 +1404,21 @@ jobs:
                     type: 'object',
                     properties: {
                       ...tool.properties,
-                      repository: {
-                        type: 'string',
-                        enum: names,
-                        description: `The repository; default ${names[0]}.`,
-                      },
+                      ...(available.length
+                        ? {
+                            repository: {
+                              type: 'string',
+                              description: `One of <repositories>, as owner/name; default ${own.name}.`,
+                            },
+                          }
+                        : {}),
                     },
                     required: tool.required,
                   },
                 },
               })),
-              repositories,
+              own,
+              available,
               material,
               foreign,
               results,
@@ -1545,10 +1658,12 @@ jobs:
             };
             if (!tools) return { ...(await askForReview(request, parse, log)), explored: [], stopped: '' };
 
-            const others = tools.repositories.filter(r => !r.own).map(r => r.name);
-            const own = tools.repositories.find(r => r.own).name;
-            const system = request.system + toolsPrompt(own, others, tools.limits);
-            const outcome = await explore({ ...request, system }, tools, parse, { signal, log });
+            const asked = {
+              ...request,
+              system: request.system + toolsPrompt(tools.own.name, tools.available.length > 0, tools.limits),
+              user: request.user + repositoriesText(tools.available),
+            };
+            const outcome = await explore(asked, tools, parse, { signal, log });
             const plain = tools.results.length
               ? {
                   ...request,
@@ -1628,7 +1743,7 @@ jobs:
             const sources = evidenceSources(context.sources, files, maxDiffChars);
             const calls = maxToolCalls(env.MAX_TOOL_CALLS);
             let tools;
-            let refused = [];
+            let others;
             const signal = AbortSignal.timeout(EXPLORE_MS);
             if (calls) {
               const own = openRepository({
@@ -1642,14 +1757,15 @@ jobs:
                 env.APP_ID && env.APP_PRIVATE_KEY
                   ? { id: env.APP_ID.trim(), privateKey: env.APP_PRIVATE_KEY }
                   : undefined;
-              const others = await openRepositories(parseRepositories(env.READ_REPOSITORIES), {
-                caller: pr.base?.repo,
-                app,
-                signal,
-              });
-              refused = others.refused;
-              const room = CONTEXT_CHARS - request.system.length - request.user.length - PROMPT_ROOM;
-              tools = createTools([own, ...others.open], {
+              // The owner is the one of the repository the event is about, from GitHub's
+              // record of it: nothing the pull request says can change it.
+              const caller = { ...pr.base?.repo, full_name: env.GITHUB_REPOSITORY };
+              const { off, only } = parseRepositories(env.READ_REPOSITORIES);
+              if (!off) others = await findRepositories({ caller, only, app, signal });
+              const sent = request.system + request.user + repositoriesText(others?.available ?? []);
+              const room = CONTEXT_CHARS - sent.length - PROMPT_ROOM;
+              tools = createTools(own, {
+                others,
                 limits: { ...TOOL_LIMITS, calls, totalChars: Math.min(TOOL_LIMITS.totalChars, room) },
                 signal,
               });
@@ -1660,7 +1776,12 @@ jobs:
               maxFindings,
               signal,
             });
-            Object.assign(context, { explored, stopped, refused });
+            Object.assign(context, {
+              explored,
+              stopped,
+              refused: others?.refused,
+              note: others?.note,
+            });
             const summary = renderSummary({
               findings,
               verdict,

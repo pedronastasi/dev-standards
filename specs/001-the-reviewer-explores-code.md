@@ -58,24 +58,46 @@ a pattern understood wrongly would leak. A repository with nothing private says
 so with a comment line. The file itself is never shown to the model. In the pull
 request's own repository, a file with such a pattern fails the review.
 
-## Another repository is read only when the caller lists it
+## Every repository of the same owner may be read, and no other
 
-`read-repositories` lists them as `owner/name`, one per line, at most 10. It is
-empty by default. For each one the review checks, in this order:
+What a change breaks is often in another repository of the same organization or
+user: a client of its API, a port or a schema both must agree on. Asking each
+caller to list those relations was rejected: the list is missing exactly the
+one nobody thought of.
 
-1. **The credential can read it.** `app-id` and `app-private-key` are optional
-   secrets of a GitHub App installed on it with read-only contents. The token
-   requested covers that repository and that permission only. Without the App,
-   only public repositories can be read.
-2. **It is at least as visible as the caller.** A public caller reads only
-   public repositories, and an internal one never reads a private one. An unknown
-   visibility counts as public for the caller and private for the other. For a
-   public caller the App is never used, so a private repository is not even
-   distinguishable from one that does not exist.
-3. **It declares its private paths**, as above.
+The owner is that of the repository the pull request is in, as GitHub's event
+gives it. It is not the account of the person who opened it, and nothing in the
+pull request's text, branch or author can change it. **A repository of another
+owner is never read, whatever an input says.** Owners are compared without
+regard to case.
 
-One that fails a check is left out, the summary says which and why, and the
-review goes on.
+`read-repositories` only narrows this: empty means every repository of the
+owner, a list of `owner/name` means only those, and `none` turns it off.
+
+**How they are found.** `app-id` and `app-private-key` are optional secrets of a
+GitHub App on the owner's account. What it was given there is listed with a
+token that can read no contents, and the owner's public repositories are added.
+Without the App, or when it fails, only the public ones are found; the summary
+says so and the review goes on. The model is told the names and descriptions of
+at most 100, the last pushed to first.
+
+**What is offered** is at least as visible as the caller. A public caller reads
+only public repositories, and an internal one never reads a private one. An
+unknown visibility counts as public for the caller and private for the other.
+For a public caller the App is never used, so a private repository is not even
+distinguishable from one that does not exist. A repository left out for this is
+not named, unless the caller's own list names it, and then only as one that
+cannot be read.
+
+**One is opened when a tool first names it**, at most 5 in a review. Its record
+is asked for again then: a name that now leads to a renamed or transferred
+repository, or to one less visible than the caller, is refused. It is read with
+a token for that repository and read-only contents. It must declare its private
+paths, as above, which makes that file each repository's consent to be read. One
+that is refused does not count as opened. The summary names it and says why.
+
+The model is told to look elsewhere only when the change touches something two
+repositories share, and not by habit.
 
 ## A comment may describe another repository's code, not copy it
 
@@ -104,6 +126,7 @@ returned, up to 100 of them, with a count of the rest.
 | Characters returned by a call | 30,000                                   | Chosen: about 800 lines                                                               |
 | Characters returned in total  | 200,000, or less after a large diff      | What the 1M-token context leaves beside the prompt and the longest answer             |
 | Time exploring                | 15 minutes                               | Leaves 30 of the job's 50 for the answer; reviews took 0.5 to 2 minutes on 2026-12-24 |
+| Other repositories opened     | 5                                        | Chosen: with this one, 3 GB unpacked at most, on a runner with 7 GB or more           |
 | Archive                       | 200 MB packed, 500 MB unpacked           | Chosen, to fit a runner's memory                                                      |
 
 The model is told the limits, and each result says what is left. When one is
@@ -132,8 +155,8 @@ that none can read past the checks above.
 - **V2.** Each limit ends in a review: calls, characters per call, characters in
   total, and time.
 - **V3.** A private path is absent from all three tools, in either repository.
-- **V4.** Another repository is refused when it is off the list, unreadable,
-  less visible than the caller, or without a valid declaration of private paths.
+- **V4.** Another repository is refused when it is less visible than the caller,
+  or without a valid declaration of private paths.
 - **V5.** A public caller never uses the App.
 - **V6.** With tools off, or refused by the endpoint, the request sent is the
   one sent before tools existed.
@@ -142,7 +165,15 @@ that none can read past the checks above.
 - **V9.** A failing tool is reported to the model, without the error's text,
   and nothing a tool returned reaches the log.
 - **V10.** A copy of another repository's code is removed from a finding.
-- **V11.** The App's token is asked for one repository, with read-only contents.
+- **V11.** The App's tokens list repositories, or read the contents of one, and
+  come from the installation on the caller's owner.
+- **V12.** Every repository of the owner is offered, and none is opened before a
+  tool names it.
+- **V13.** Another owner's repository is refused, even when listed, and so is one
+  renamed, transferred or made private since it was found.
+- **V14.** No more repositories are opened than the limit.
+- **V15.** With no App, or one that fails, public repositories are read and the
+  summary says so.
 
 **What this does not prove.** The fake model shows the protocol as DeepSeek
 documents it, not that DeepSeek follows it; only a live review does. Neither do

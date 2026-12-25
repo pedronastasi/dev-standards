@@ -21,6 +21,7 @@ import {
   evidenceSources,
   extractCitations,
   findPrevious,
+  findRepositories,
   gatherRepoContext,
   hasEvidence,
   hiddenPaths,
@@ -31,7 +32,6 @@ import {
   layoutFrom,
   maxToolCalls,
   onChangedLine,
-  openRepositories,
   openRepository,
   parseRepositories,
   parsePrivatePaths,
@@ -41,9 +41,12 @@ import {
   renderContext,
   renderInline,
   renderSummary,
+  repositoriesText,
   resolveCitation,
   review,
   systemPrompt,
+  toolsPrompt,
+  TOOL_LIMITS,
   userPrompt,
   withoutCopies,
   withholdPrivate,
@@ -937,14 +940,27 @@ const json = (value, status = 200) => new Response(JSON.stringify(value), { stat
 
 /**
  * Runs fn against a fake GitHub and a fake model. `repos` maps owner/name to
- * { files, visibility, needs }, where `needs` is the token that can read it;
+ * { files, visibility, needs, now }, where `needs` is the token that can read it
+ * and `now` what its own record says instead of the lists; `installed` are the
+ * repositories given to the App, which is on the accounts in `owners`;
  * `turns` are the model's messages in order, or functions giving a Response.
  */
-async function withWorld({ repos = {}, turns = [], installed = [] }, fn) {
+async function withWorld({ repos = {}, turns = [], installed = [], owners = ['acme'] }, fn) {
+  const record = (name, now) => ({
+    full_name: name,
+    default_branch: 'main',
+    description: repos[name].description ?? null,
+    pushed_at: repos[name].pushed,
+    ...(repos[name].visibility
+      ? { private: repos[name].visibility !== 'public', visibility: repos[name].visibility }
+      : {}),
+    ...now,
+  });
   const seen = { github: [], model: [], mints: [] };
   const original = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => {
-    const { hostname, pathname } = new URL(url);
+    const { hostname, pathname, searchParams } = new URL(url);
+    const page = (Number(searchParams.get('page')) || 1) - 1;
     const auth = init.headers?.Authorization?.replace('Bearer ', '');
     if (hostname === 'model.test') {
       seen.model.push(JSON.parse(init.body));
@@ -954,26 +970,25 @@ async function withWorld({ repos = {}, turns = [], installed = [] }, fn) {
     }
     assert.equal(hostname, 'api.github.com');
     seen.github.push(pathname);
+    const records = names => names.slice(page * 100, (page + 1) * 100).map(n => record(n));
+    if (pathname === '/app/installations')
+      return json(owners.map((login, id) => ({ id, account: { login } })));
     const mint = /^\/app\/installations\/(\d+)\/access_tokens$/.exec(pathname);
     if (mint) {
-      seen.mints.push({ jwt: auth, body: JSON.parse(init.body) });
-      return json({ token: `app-token-${installed[mint[1]]}` });
+      const body = JSON.parse(init.body);
+      seen.mints.push({ jwt: auth, id: Number(mint[1]), body });
+      return json({ token: `app-token-${body.repositories?.join() ?? 'list'}` });
     }
+    if (pathname === '/installation/repositories') {
+      assert.equal(auth, 'app-token-list');
+      return json({ repositories: records(installed) });
+    }
+    if (/^\/(users|orgs)\/[^/]+\/repos$/.test(pathname))
+      return json(records(Object.keys(repos).filter(n => repos[n].visibility === 'public')));
     const [, name, rest] = /^\/repos\/([^/]+\/[^/]+)(.*)$/.exec(pathname);
-    if (rest === '/installation')
-      return installed.includes(name)
-        ? json({ id: installed.indexOf(name) })
-        : new Response('', { status: 404 });
     const repo = repos[name];
     if (!repo || (repo.needs && repo.needs !== auth)) return new Response('', { status: 404 });
-    if (rest === '')
-      return json({
-        full_name: name,
-        default_branch: 'main',
-        ...(repo.visibility
-          ? { private: repo.visibility !== 'public', visibility: repo.visibility }
-          : {}),
-      });
+    if (rest === '') return json(record(name, repo.now));
     if (rest === '/git/ref/heads/main') return json({ object: { sha: 'b'.repeat(40) } });
     if (rest.startsWith('/tarball/'))
       return repo.broken ? repo.broken() : new Response(archive(repo.files, repo.extra));
@@ -1020,7 +1035,7 @@ async function reviewShop({ turns, files = SHOP, limits, hidden, signal, shop = 
   const logs = [];
   const world = { repos: { [OWN]: { files, ...shop } }, turns };
   const { result, seen } = await withWorld(world, async () => {
-    const tools = createTools([openOwn(hidden, signal)], {
+    const tools = createTools(openOwn(hidden, signal), {
       limits: { calls: 40, callChars: 30_000, totalChars: 200_000, ...limits },
       signal,
     });
@@ -1096,7 +1111,7 @@ test('a call returns no more than its limit, and says where to go on (specs/001 
   const lines = Array.from({ length: 500 }, (_, i) => `line ${i + 1}`).join('\n');
   await withWorld({ repos: { [OWN]: { files: { 'long.txt': lines } } } }, async () => {
     const limits = { calls: 9, callChars: 200, totalChars: 200_000 };
-    const tools = createTools([openOwn()], { limits });
+    const tools = createTools(openOwn(), { limits });
     const text = await tools.run('read_file', '{"path":"long.txt"}');
     assert.ok(tools.material.get('long.txt').length <= 200);
     const [, last] = /cut to fit after line (\d+)/.exec(text);
@@ -1157,7 +1172,7 @@ test('no tool reads, finds or lists a private path of the pull request’s repos
     ['secret/'],
   );
   await withWorld({ repos: { [OWN]: { files } } }, async () => {
-    const tools = createTools([openOwn(hiddenPaths(changed, ['secret/']))]);
+    const tools = createTools(openOwn(hiddenPaths(changed, ['secret/'])));
     const got = await askAbout(tools, undefined, 'secret', 'secret/plan.md', 'priceOf');
     assert.match(got.read, /^The file secret\/plan\.md is not available/);
     assert.equal(
@@ -1181,11 +1196,18 @@ const CONTRACT = {
   'vault/keys.md': 'total_cents in an invented vault\n',
 };
 
+/** Tools for acme/shop with whatever other repositories it finds. */
+async function toolsWith(options, limits) {
+  const others = await findRepositories({ caller: PRIVATE_CALLER, ...options });
+  return createTools(openOwn(), { others, ...(limits ? { limits } : {}) });
+}
+const readApi = (tools, repository) =>
+  tools.run('read_file', JSON.stringify({ path: 'api.md', repository }));
+const publicRepo = (files = CONTRACT, extra = {}) => ({ files, visibility: 'public', ...extra });
+
 test('no tool reads, finds or lists what another repository declares private (specs/001 V3)', async () => {
-  const repos = { 'acme/contract': { files: CONTRACT, visibility: 'public' } };
-  await withWorld({ repos }, async () => {
-    const { open } = await openRepositories(['acme/contract'], { caller: PRIVATE_CALLER });
-    const tools = createTools([openOwn(), ...open]);
+  await withWorld({ repos: { 'acme/contract': publicRepo() } }, async () => {
+    const tools = await toolsWith();
     const got = await askAbout(tools, 'acme/contract', 'vault', 'vault/keys.md', 'total_cents');
     assert.match(got.read, /is not available/);
     assert.match(got.folder, /is not available/);
@@ -1197,44 +1219,137 @@ test('no tool reads, finds or lists what another repository declares private (sp
   });
 });
 
-test('another repository is refused when unlisted, unreadable or undeclared (specs/001 V4)', async () => {
-  const repo = files => ({ files, visibility: 'public' });
+test('a repository that does not declare its private paths is refused, and named (specs/001 V4)', async () => {
   const repos = {
-    'acme/contract': repo(CONTRACT),
-    'acme/unlisted': repo(CONTRACT),
-    'acme/undeclared': repo({ 'a.md': 'text' }),
-    'acme/empty': repo({ [DECLARES]: '\n' }),
-    'acme/pattern': repo({ [DECLARES]: 'vault/\n!vault/open.md\n' }),
-    'acme/hidden': { files: CONTRACT, visibility: 'private', needs: 'someone-else' },
+    'acme/contract': publicRepo(),
+    'acme/undeclared': publicRepo({ 'api.md': 'text' }),
+    'acme/empty': publicRepo({ [DECLARES]: '\n' }),
+    'acme/pattern': publicRepo({ [DECLARES]: 'vault/\n!vault/open.md\n' }),
   };
   await withWorld({ repos }, async () => {
-    const names = Object.keys(repos).filter(name => name !== 'acme/unlisted');
-    const { open, refused } = await openRepositories([...names, 'not a name', '../x', OWN], {
-      caller: PRIVATE_CALLER,
-    });
-    assert.deepEqual(
-      open.map(r => r.name),
-      ['acme/contract'],
-    );
-    const why = Object.fromEntries(refused.map(r => [r.name, r.why]));
-    for (const name of ['acme/undeclared', 'acme/empty', 'acme/pattern'])
-      assert.match(why[name], /no usable `\.github\/deepseek-private-paths`/);
-    assert.match(why['acme/hidden'], /no GitHub App was given/);
-    assert.equal(why['not a name'], 'not an owner/name');
-    assert.equal(why['../x'], 'not an owner/name');
-    assert.ok(!(OWN in why));
-    const tools = createTools([openOwn(), ...open]);
-    for (const repository of ['acme/unlisted', 'acme/undeclared', 'ACME/contract', 7])
-      assert.match(
-        await tools.run('read_file', JSON.stringify({ path: 'api.md', repository })),
-        /^That repository cannot be read/,
-      );
+    const others = await findRepositories({ caller: PRIVATE_CALLER });
+    const tools = createTools(openOwn(), { others });
+    for (const name of ['acme/undeclared', 'acme/empty', 'acme/pattern']) {
+      assert.match(await readApi(tools, name), /no usable `\.github\/deepseek-private-paths`/);
+      await readApi(tools, name);
+    }
     assert.equal(tools.material.size, 0);
+    // Each once, however often it was asked for.
+    assert.deepEqual(
+      others.refused.map(r => r.name),
+      ['acme/undeclared', 'acme/empty', 'acme/pattern'],
+    );
+    assert.match(await readApi(tools, 'acme/contract'), /total_cents/);
   });
 });
 
-test('a repository fewer people can see than the caller is refused (specs/001 V4)', async () => {
-  // Readable with the caller's own token, so only the visibility rule stops it.
+test('every repository of the owner is offered, none is opened before a tool asks (specs/001 V12)', async () => {
+  const repos = {
+    [OWN]: publicRepo(SHOP),
+    'acme/old': publicRepo(CONTRACT, { pushed: '2026-01-01' }),
+    'acme/new': publicRepo(CONTRACT, {
+      pushed: '2026-02-01',
+      description: 'An invented <b>API</b>\nclient',
+    }),
+  };
+  const { result: others, seen } = await withWorld({ repos }, () =>
+    findRepositories({ caller: PRIVATE_CALLER }),
+  );
+  assert.deepEqual(others.available, [
+    { name: 'acme/new', description: 'An invented bAPI/b client' },
+    { name: 'acme/old', description: '' },
+  ]);
+  assert.deepEqual(seen.github, ['/users/acme/repos']);
+  const text = repositoriesText(others.available);
+  assert.match(text, /<repositories>\nacme\/new: An invented bAPI\/b client\nacme\/old\n/);
+  assert.match(toolsPrompt(OWN, true, TOOL_LIMITS), /an API and its client[\s\S]*by habit/);
+  assert.doesNotMatch(toolsPrompt(OWN, false, TOOL_LIMITS), /<repositories>/);
+
+  const org = { ...PRIVATE_CALLER, owner: { type: 'Organization' } };
+  const listed = await withWorld({ repos }, () => findRepositories({ caller: org }));
+  assert.deepEqual(listed.seen.github, ['/orgs/acme/repos']);
+
+  const many = Object.fromEntries(
+    Array.from({ length: 130 }, (_, i) => [`acme/r${i}`, publicRepo()]),
+  );
+  const { result } = await withWorld({ repos: many }, () =>
+    findRepositories({ caller: PUBLIC_CALLER }),
+  );
+  assert.equal(result.available.length, 100);
+  assert.equal(result.note, 'only the 100 last pushed to were offered, of 130');
+});
+
+test('another owner’s repository is never read, even when listed (specs/001 V13)', async () => {
+  const repos = {
+    'acme/contract': publicRepo(),
+    'acme/unlisted': publicRepo(),
+    'other/contract': publicRepo(),
+  };
+  await withWorld({ repos }, async () => {
+    const only = ['other/contract', 'ACME/Contract', 'acme-two/x', 'not a name', '../x', OWN];
+    const others = await findRepositories({ caller: PRIVATE_CALLER, only });
+    // The owner is compared without regard to case, and a list only narrows.
+    assert.deepEqual(
+      others.available.map(r => r.name),
+      ['acme/contract'],
+    );
+    assert.deepEqual(Object.fromEntries(others.refused.map(r => [r.name, r.why])), {
+      'other/contract': 'it has another owner',
+      'acme-two/x': 'it has another owner',
+      'not a name': 'not an owner/name',
+      '../x': 'it has another owner',
+    });
+    const tools = createTools(openOwn(), { others });
+    for (const name of ['other/contract', 'acme/unlisted', 7])
+      assert.match(await readApi(tools, name), /^That repository is not one this review may read/);
+    assert.match(await readApi(tools, 'Acme/Contract'), /total_cents/);
+    const everything = await findRepositories({
+      caller: { ...PRIVATE_CALLER, full_name: 'ACME/shop' },
+    });
+    assert.deepEqual(
+      everything.available.map(r => r.name),
+      ['acme/contract', 'acme/unlisted'],
+    );
+  });
+});
+
+test('a repository renamed, transferred or made private since is refused (specs/001 V13)', async () => {
+  for (const now of [
+    { full_name: 'other/contract' },
+    { full_name: 'acme/renamed' },
+    { private: true, visibility: 'private' },
+  ]) {
+    const repos = { 'acme/contract': publicRepo(CONTRACT, { now }) };
+    const { result, seen } = await withWorld({ repos }, async () => {
+      const others = await findRepositories({ caller: PUBLIC_CALLER });
+      return readApi(createTools(openOwn(), { others }), 'acme/contract');
+    });
+    assert.match(result, /cannot be read: it cannot be read/);
+    assert.ok(!seen.github.some(p => /tarball|contents/.test(p)));
+  }
+});
+
+test('no more repositories are opened than the limit (specs/001 V14)', async () => {
+  const repos = {
+    'acme/undeclared': publicRepo({ 'api.md': 'text' }),
+    'acme/a': publicRepo(),
+    'acme/b': publicRepo(),
+    'acme/c': publicRepo(),
+  };
+  const { seen } = await withWorld({ repos }, async () => {
+    const tools = await toolsWith({}, { ...TOOL_LIMITS, repositories: 2 });
+    // One that is refused does not count, and neither does asking twice.
+    for (const name of ['acme/undeclared', 'acme/a', 'acme/a', 'acme/b'])
+      await readApi(tools, name);
+    assert.match(await readApi(tools, 'acme/c'), /the limit of 2 repositories was reached/);
+    assert.match(await readApi(tools, 'acme/a'), /total_cents/);
+    assert.match(await tools.run('list_files', '{}'), /not be downloaded/);
+  });
+  assert.equal(seen.github.filter(p => /acme\/[abc]\/tarball/.test(p)).length, 2);
+});
+
+test('a repository fewer people can see than the caller is not offered (specs/001 V4)', async () => {
+  // All given to the App, so only the visibility rule stops them.
   const at = visibility => ({ files: CONTRACT, visibility });
   const repos = {
     'acme/public': at('public'),
@@ -1242,52 +1357,62 @@ test('a repository fewer people can see than the caller is refused (specs/001 V4
     'acme/private': at('private'),
     'acme/unknown': at(undefined),
   };
-  const opened = async caller => {
-    const { result } = await withWorld({ repos }, () =>
-      openRepositories(Object.keys(repos), { caller }),
+  const offered = async caller => {
+    const { result } = await withWorld({ repos, installed: Object.keys(repos) }, () =>
+      findRepositories({ caller, app: APP }),
     );
-    return result.open.map(r => r.name.split('/')[1]);
+    // Not even its name is told.
+    assert.deepEqual(result.refused, []);
+    return result.available.map(r => r.name.split('/')[1]);
   };
-  assert.deepEqual(await opened(PUBLIC_CALLER), ['public']);
-  assert.deepEqual(await opened({ ...PRIVATE_CALLER, visibility: 'internal' }), [
+  assert.deepEqual(await offered(PUBLIC_CALLER), ['public']);
+  assert.deepEqual(await offered({ full_name: OWN }), ['public']);
+  assert.deepEqual(await offered({ ...PRIVATE_CALLER, visibility: 'internal' }), [
     'public',
     'internal',
   ]);
-  assert.deepEqual(await opened(PRIVATE_CALLER), ['public', 'internal', 'private', 'unknown']);
-  assert.deepEqual(await opened({ full_name: OWN }), ['public']);
-  assert.deepEqual(await opened(undefined), ['public']);
+  assert.deepEqual(await offered(PRIVATE_CALLER), ['public', 'internal', 'private', 'unknown']);
 });
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const APP = { id: '42', privateKey: privateKey.export({ type: 'pkcs1', format: 'pem' }) };
 const PRIVATE_WORLD = {
   repos: {
-    'acme/vault': { files: CONTRACT, visibility: 'private', needs: 'app-token-acme/vault' },
+    'acme/vault': { files: CONTRACT, visibility: 'private', needs: 'app-token-vault' },
   },
   installed: ['acme/vault'],
+  owners: ['other', 'Acme'],
 };
 
 test('a public caller never uses the App, nor learns that a repository is private (specs/001 V5)', async () => {
   const { result, seen } = await withWorld(PRIVATE_WORLD, () =>
-    openRepositories(['acme/vault', 'acme/no-such'], { caller: PUBLIC_CALLER, app: APP }),
+    findRepositories({
+      caller: PUBLIC_CALLER,
+      app: APP,
+      only: ['acme/vault', 'acme/no-such'],
+    }),
   );
-  assert.deepEqual(result.open, []);
+  assert.deepEqual(result.available, []);
   assert.deepEqual([...new Set(result.refused.map(r => r.why))], ['it cannot be read']);
-  assert.deepEqual(seen.mints, []);
-  assert.ok(!seen.github.some(p => p.endsWith('/installation')));
+  assert.equal(result.note, '');
+  assert.deepEqual(seen.github, ['/users/acme/repos']);
 });
 
-test('the App’s token covers one repository, with read-only contents (specs/001 V11)', async () => {
-  const { result, seen } = await withWorld(PRIVATE_WORLD, async () => {
-    const { open } = await openRepositories(['acme/vault'], { caller: PRIVATE_CALLER, app: APP });
-    const tools = createTools([openOwn(), ...open]);
-    return tools.run('read_file', '{"path":"api.md","repository":"acme/vault"}');
-  });
+test('the App’s tokens list repositories, or read one, and nothing else (specs/001 V11)', async () => {
+  const { result, seen } = await withWorld(PRIVATE_WORLD, async () =>
+    readApi(await toolsWith({ app: APP }), 'acme/vault'),
+  );
   assert.match(result, /The field is named total_cents/);
-  assert.equal(seen.mints.length, 1);
-  const { body, jwt } = seen.mints[0];
-  assert.deepEqual(body, { repositories: ['vault'], permissions: { contents: 'read' } });
-  const [head, claims, signature] = jwt.split('.');
+  assert.deepEqual(
+    seen.mints.map(m => m.body),
+    [
+      { permissions: { metadata: 'read' } },
+      { repositories: ['vault'], permissions: { contents: 'read', metadata: 'read' } },
+    ],
+  );
+  // The App is on two accounts; only this owner's is used.
+  assert.deepEqual([...new Set(seen.mints.map(m => m.id))], [1]);
+  const [head, claims, signature] = seen.mints[0].jwt.split('.');
   assert.ok(
     verify(
       'RSA-SHA256',
@@ -1299,14 +1424,41 @@ test('the App’s token covers one repository, with read-only contents (specs/00
   assert.equal(JSON.parse(Buffer.from(claims, 'base64url')).iss, '42');
 });
 
-test('a bad App key leaves the repository out and does not fail the review (specs/001 V4)', async () => {
-  const { result } = await withWorld(PRIVATE_WORLD, () =>
-    openRepositories(['acme/vault'], {
-      caller: PRIVATE_CALLER,
-      app: { id: '42', privateKey: 'not a key' },
-    }),
-  );
-  assert.deepEqual(result.refused, [{ name: 'acme/vault', why: 'it cannot be read' }]);
+test('with no App, or one that fails, only public repositories are read, and the summary says so (specs/001 V15)', async () => {
+  const world = {
+    ...PRIVATE_WORLD,
+    repos: { ...PRIVATE_WORLD.repos, 'acme/contract': publicRepo() },
+  };
+  for (const [options, owners, why] of [
+    [{}, ['acme'], 'no GitHub App was given'],
+    [{ app: { id: '42', privateKey: 'not a key' } }, ['acme'], 'the GitHub App could not be used'],
+    [{ app: APP }, ['other'], 'the GitHub App could not be used'],
+  ]) {
+    const { result } = await withWorld({ ...world, owners }, () =>
+      findRepositories({ caller: PRIVATE_CALLER, ...options }),
+    );
+    assert.deepEqual(
+      result.available.map(r => r.name),
+      ['acme/contract'],
+    );
+    assert.equal(result.note, `only public ones could be read, since ${why}`);
+    assert.equal(
+      renderContext({ note: result.note }),
+      `Other repositories: only public ones could be read, since ${why}.`,
+    );
+  }
+});
+
+test('a failure to list repositories does not fail the review (specs/001 V15)', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response('', { status: 500 });
+  try {
+    const { available, note } = await findRepositories({ caller: PUBLIC_CALLER });
+    assert.deepEqual(available, []);
+    assert.equal(note, 'GitHub failed to list the public ones');
+  } finally {
+    globalThis.fetch = original;
+  }
 });
 
 test('with tools off, or refused by the endpoint, the request is the one without tools (specs/001 V6)', async () => {
@@ -1382,7 +1534,7 @@ test('bad arguments, symlinks and .git are refused (specs/001 V8)', async () => 
     tarEntry('wrap/../up.md', 'invented'),
   ];
   await withWorld({ repos: { [OWN]: { files: SHOP, extra } } }, async () => {
-    const tools = createTools([openOwn()]);
+    const tools = createTools(openOwn());
     for (const path of ['../x', 'src/../secret', '/etc/passwd', '/', '.git/config', 'a\\b', 'a//b'])
       assert.match(await tools.run('read_file', JSON.stringify({ path })), /^path must be/, path);
     for (const args of ['{', '[]', 'null', '{"path":7}', '{"path":"src/cart.ts","start_line":0}'])
@@ -1439,7 +1591,7 @@ test('nothing a tool returned or was asked reaches the log or an error (specs/00
     },
     async () => {
       const options = {
-        tools: createTools([openOwn()]),
+        tools: createTools(openOwn()),
         sources: new Map(),
         maxFindings: 5,
         log: line => logs.push(line),
@@ -1482,5 +1634,11 @@ test('declaredPrivatePaths and parseRepositories read a list with notes (specs/0
   ]);
   for (const text of ['', ' \n', undefined, 'a?.md', '[ab].md', '{a,b}.md'])
     assert.equal(declaredPrivatePaths(text), undefined);
-  assert.deepEqual(parseRepositories('acme/a\n# note\nacme/b, acme/a'), ['acme/a', 'acme/b']);
+  assert.deepEqual(parseRepositories('acme/a\n# note\nacme/b, acme/a'), {
+    off: false,
+    only: ['acme/a', 'acme/b'],
+  });
+  assert.deepEqual(parseRepositories(''), { off: false, only: undefined });
+  for (const text of ['none', 'None', 'acme/a\nnone', '# nothing'])
+    assert.deepEqual(parseRepositories(text), { off: true, only: undefined });
 });

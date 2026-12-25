@@ -34,8 +34,14 @@ The model gets three read-only tools: search text, list a folder, read a file.
   there, so the rule is enforced in one place instead of once per tool. A
   checkout with `grep` was rejected: it puts a shell, a file system and
   symlinks behind every argument the model writes.
+- **It may read every repository with the same owner, and none of another.** The
+  first draft had each caller list what to read, off by default. That was
+  rejected: a relation nobody thought of is the one a review should find. The
+  owner is that of the repository the pull request is in, and no input widens
+  it.
 - **Another repository says what is private in it**, in a file on its default
-  branch, `.github/deepseek-private-paths`. Without that file it is not read.
+  branch, `.github/deepseek-private-paths`. Without that file it is not read,
+  so adding it is how a repository opts in.
   Having the caller declare the target's private paths was rejected: the caller
   cannot know them, and a new private folder would leak until every caller
   heard of it.
@@ -61,8 +67,8 @@ writes. Its rule for a caller's `private-paths` is unchanged.
 - A review costs more and takes longer, within the limits in spec 001.
 - Cost: a file that `.gitattributes` marks `export-ignore` is missing from the
   archive, so the tools cannot see it.
-- Cost: people who can read the caller but not a repository it lists may learn
-  what a finding says about it. The caller lists it on purpose, and the App must
-  be installed on it.
+- Cost: people who can read one private repository may learn the name of another
+  with the same owner, and what a finding says about it. Two things limit it: the
+  App must be given that repository, and that repository must opt in.
 
 If a repository outgrows the archive's size limit, revisit with a partial clone.

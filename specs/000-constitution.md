@@ -46,8 +46,8 @@ _Rationale:_ ADR-0001 — copies drifted by a hundred lines within weeks.
 The DeepSeek review sends nothing from a caller's `private-paths` to the
 model: a changed file there is named, never diffed, read or cited, and no tool
 the model uses can read, search or list it. The same holds for the private
-paths of any other repository it reads, and one that does not declare them is
-not read. What it reads in a repository never reaches a more visible one. It
+paths of any other repository it reads, and one that does not declare them, or
+that has another owner, is not read. What it reads in a repository never reaches a more visible one. It
 runs on `pull_request`, never `pull_request_target`, so a fork never sees the
 caller's `DEEPSEEK_API_KEY`.
 
