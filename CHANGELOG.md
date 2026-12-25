@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0 (2026-12-25)
+
+## What's Changed
+* feat: let a GitHub App open the release pull request by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/57
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.9.1...v0.10.0
+
 ## 0.9.1 (2026-12-25)
 
 ## What's Changed
