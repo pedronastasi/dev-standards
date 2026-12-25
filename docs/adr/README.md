@@ -11,3 +11,4 @@ record that supersedes it.
 | [0003](0003-main-takes-reviewed-pull-requests-and-admins-can-bypass.md) | `main` takes reviewed pull requests, and admins can bypass                       | accepted |
 | [0004](0004-production-takes-releases-only.md)                          | Production takes releases only                                                   | accepted |
 | [0005](0005-the-reviewer-explores-code-with-read-only-tools.md)         | The reviewer explores code with read-only tools                                  | accepted |
+| [0006](0006-a-github-app-opens-the-release-pull-request.md)             | A GitHub App opens the release pull request                                      | accepted |

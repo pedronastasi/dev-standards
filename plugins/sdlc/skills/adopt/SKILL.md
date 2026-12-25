@@ -89,7 +89,11 @@ Play the plan back as a list of files, then write them all without stopping.
 8. **Releases**: `.github/workflows/release.yml` from
    `templates/workflows/release.yml`, plus `release-please-config.json` and
    `.release-please-manifest.json` from `templates/`, with the current
-   `package.json` version in the manifest. A repository that deploys gets
+   `package.json` version in the manifest. The release PR's checks wait for
+   a person's approval unless the `RELEASE_APP_CLIENT_ID` and
+   `RELEASE_APP_PRIVATE_KEY` secrets exist (dev-standards README, "The release
+   pull request's checks"); tell the user, since they cannot be added from a
+   branch. A repository that deploys gets
    `.github/workflows/deploy.yml` from `templates/workflows/deploy.yml`: it
    runs once CI passes on `main` and deploys only a release (ADR-0002). Move
    any existing deploy steps into its `deploy` job, and any step every green
