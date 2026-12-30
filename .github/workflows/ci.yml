@@ -26,7 +26,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: '${{ matrix.node }}' }
       - name: Script tests
-        run: node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/*.test.mjs'
+        run: node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/**/*.test.mjs'
+      - name: Type check
+        if: matrix.node == 24
+        run: npm ci --ignore-scripts && npm run typecheck
       - name: Spec metadata
         if: matrix.node == 24
         run: node plugins/sdlc/scripts/spec-index.mjs --check --specs specs --tests .

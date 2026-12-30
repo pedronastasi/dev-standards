@@ -163,4 +163,4 @@ jobs:
           READ_REPOSITORIES: ${{ inputs.read-repositories }}
           APP_ID: ${{ secrets.app-id }}
           APP_PRIVATE_KEY: ${{ secrets.app-private-key }}
-        run: node .github/scripts/deepseek-review.mjs
+        run: node .github/scripts/deepseek-review/main.ts

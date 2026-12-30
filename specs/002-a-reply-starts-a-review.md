@@ -82,7 +82,7 @@ judge only the earlier findings. This is asked of the model, not enforced.
 
 ## Verification
 
-`deepseek-review.test.mjs` proves:
+The tests in `.github/scripts/deepseek-review/` prove:
 
 - **V1.** A comment starts no review on a pull request that is closed, a draft, a
   bot's or a fork's, and a push is not stopped by these checks.

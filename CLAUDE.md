@@ -9,16 +9,18 @@ rather than copied (ADR-0001): the `sdlc` Claude Code plugin in
 `deepseek-review.yml`), and the Renovate
 preset in `default.json`. Other repositories consume it by pinned commit or
 through the plugin marketplace in `.claude-plugin/marketplace.json`. It has no
-`package.json` and no build: every script is plain Node with no dependencies.
+build, and no script needs a dependency to run: `package.json` is only for the
+type check of the reviewer, which is TypeScript that Node runs as it is.
 
 ## Commands
 
-| Command                                                                       | Purpose                                                       |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/*.test.mjs'`  | Script tests                                                  |
-| `npx --yes prettier@3.10.3 --check .`                                         | Format check                                                  |
-| `npx --yes --package renovate@45.55.0 renovate-config-validator default.json` | Validate the Renovate preset (and, with no file, this repo's) |
-| `node plugins/sdlc/scripts/spec-index.mjs --specs specs --tests .`            | Regenerate `specs/README.md`                                  |
+| Command                                                                         | Purpose                                                       |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/**/*.test.mjs'` | Script tests                                                  |
+| `npm run typecheck`                                                             | Type check of the reviewer, after `npm ci`                    |
+| `npx --yes prettier@3.10.3 --check .`                                           | Format check                                                  |
+| `npx --yes --package renovate@45.55.0 renovate-config-validator default.json`   | Validate the Renovate preset (and, with no file, this repo's) |
+| `node plugins/sdlc/scripts/spec-index.mjs --specs specs --tests .`              | Regenerate `specs/README.md`                                  |
 
 ## Architecture
 
@@ -36,9 +38,11 @@ through the plugin marketplace in `.claude-plugin/marketplace.json`. It has no
   screenshots and publishes them on the repository's `pr-screenshots` branch,
   per `skills/screenshots/SKILL.md`. It runs from the plugin cache and gets
   Playwright through `npx`.
-- `.github/scripts/deepseek-review.mjs` is the reviewer. `deepseek-review.yml`
-  checks it out at the workflow's own commit, so a caller's pin covers the code
-  it runs (ADR-0008).
+- `.github/scripts/deepseek-review/` is the reviewer, one file per concern, with
+  `main.ts` run by `deepseek-review.yml`. The workflow checks it out at its own
+  commit, so a caller's pin covers the code it runs (ADR-0008). `archive.ts`,
+  `repositories.ts` and `tools.ts` know nothing of a pull request, so another
+  agent can use them.
 - `.github/workflows/ci.yml`, `deepseek.yml` and `release.yml` are this
   repository's own workflows; the others are reusable ones for callers.
 
@@ -55,10 +59,10 @@ means the repository does not have that thing.
 | Constitution      | `specs/000-constitution.md`                                                                                                                                                             |
 | ADRs              | `docs/adr/`                                                                                                                                                                             |
 | ADR index         | `docs/adr/README.md`                                                                                                                                                                    |
-| Tests             | Co-located `*.test.mjs` in `plugins/sdlc/scripts/` and `.github/scripts/` (`node --test`); spec-index runs with `--tests .`                                                             |
+| Tests             | Co-located `*.test.mjs` in `plugins/sdlc/scripts/` and under `.github/scripts/` (`node --test`); spec-index runs with `--tests .`                                                       |
 | Spec citation     | header comment `specs/NNN-slug.md § Verification`; `(specs/NNN Vn)` in the test name                                                                                                    |
-| Bootstrap         | none                                                                                                                                                                                    |
-| Checks (CI order) | `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/*.test.mjs' && npx --yes prettier@3.10.3 --check .`                                                                     |
+| Bootstrap         | `npm ci --ignore-scripts`                                                                                                                                                               |
+| Checks (CI order) | `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/**/*.test.mjs' && npm run typecheck && npx --yes prettier@3.10.3 --check .`                                             |
 | Checks env        | none                                                                                                                                                                                    |
 | Build             | none                                                                                                                                                                                    |
 | Screenshots       | none                                                                                                                                                                                    |

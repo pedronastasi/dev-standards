@@ -149,7 +149,7 @@ that none can read past the checks above.
 
 ## Verification
 
-`deepseek-review.test.mjs` proves, with a fake model and a fake GitHub:
+The tests in `.github/scripts/deepseek-review/` prove, with a fake model and a fake GitHub:
 
 - **V1.** The model's calls are answered, its reasoning is sent back with them,
   and its review is used.

@@ -1,0 +1,13 @@
+{
+  "name": "dev-standards",
+  "private": true,
+  "description": "What the type check in CI needs. Nothing here is needed to run a script.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "6.0.3"
+  }
+}
