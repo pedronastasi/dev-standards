@@ -14,5 +14,7 @@ test fails the check.
 | --------------------------------------------------------------------- | ----------- | ----------- | --- | ----- | ------------ | ------ |
 | [000 — Constitution](000-constitution.md)                             | standing    | —           | —   | 1     | —            | —      |
 | [001 — The Reviewer Explores Code](001-the-reviewer-explores-code.md) | implemented | 2026-12-25  | #53 | 1     | C1, C3, C4   | [0005] |
+| [002 — A Reply Starts a Review](002-a-reply-starts-a-review.md)       | implemented | 2026-12-30  | #59 | 1     | C3, C4       | [0007] |
 
 [0005]: ../docs/adr/0005-the-reviewer-explores-code-with-read-only-tools.md
+[0007]: ../docs/adr/0007-a-reply-starts-a-review.md

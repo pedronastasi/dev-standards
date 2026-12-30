@@ -48,11 +48,12 @@ model: a changed file there is named, never diffed, read or cited, and no tool
 the model uses can read, search or list it. The same holds for the private
 paths of any other repository it reads, and one that does not declare them, or
 that has another owner, is not read. What it reads in a repository never reaches a more visible one. It
-runs on `pull_request`, never `pull_request_target`, so a fork never sees the
-caller's `DEEPSEEK_API_KEY`.
+never runs on `pull_request_target`, never runs code of a pull request, and
+never reviews one from a fork, so a fork never sees or spends the caller's
+`DEEPSEEK_API_KEY`.
 
 _Enforced by:_ `.github/scripts/deepseek-review.test.mjs`; review of any change
-to the workflow's triggers. Detailed in spec 001.
+to the workflow's triggers. Detailed in specs 001 and 002.
 _Rationale:_ every adopting repository sends its code to a third-party model
 through this workflow; one leak here leaks in all of them. Reworded by ADR-0005
-when the model got tools.
+when the model got tools, and by ADR-0007 when a reply came to start a review.

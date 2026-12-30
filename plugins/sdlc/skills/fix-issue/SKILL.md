@@ -130,9 +130,13 @@ already clear. Use something else when:
     bot drops a finding that the reply settles. A finding about a missing
     test or the wrong spec citation is a real defect. Never weaken a test, a
     threshold or a spec to silence a finding. Run step 6 again, push, and go
-    back to step 9. A reply alone starts no new review. A non-blocking finding
-    is settled once answered; a blocking one fails the bot's check, so rerun
-    that workflow after replying (`gh run rerun <run id>`).
+    back to step 9. When the repository's review workflow lists
+    `issue_comment`, a reply alone starts a review: wait for its new summary
+    comment, since that run is not among the PR's checks. Post one comment
+    that answers every finding, after the push if there is one, not one for
+    each. In a repository without that event, a non-blocking finding is
+    settled once answered; a blocking one fails the bot's check, so rerun that
+    workflow after replying (`gh run rerun <run id>`).
 
 11. **Keep the PR body true.** After each fix, update the test counts, the
     citations, the screenshots the fix made out of date

@@ -243,9 +243,9 @@ paste private content into them.
 Review` check run fails while any remains. Mark that check required in branch
 protection, and the PR cannot merge until the blockers are fixed; a clean PR
 converges to a green check. `medium` and `low` findings stay in the summary
-comment. The review posts a new summary comment on each push, never editing an
-earlier one, so a watcher is notified of every review; it re-reads the
-replies, so a point that was answered or fixed is not raised again. It lists at
+comment. Each review posts a new summary comment, never editing an
+earlier one, so a watcher is notified of every review; it reads the
+replies written since the last one, so a point that was answered or fixed is not raised again. It lists at
 most `max-findings` points (8 by default) and skips drafts and pull requests
 from bots and forks.
 
@@ -255,8 +255,20 @@ review then asks once more at `low` effort, and the summary says so. The job's
 log gives the stop reason and the token counts of each failed answer, never
 its text. If the second answer cannot be read either, the job fails.
 
-To answer a finding, reply in the pull request; the next push re-reads it. It
-needs a `DEEPSEEK_API_KEY` secret, made at
+**A reply starts a review.** To answer a finding, comment on the pull request or
+on the line. A caller that listens to `issue_comment` and
+`pull_request_review_comment`, as the
+[template](plugins/sdlc/skills/adopt/templates/workflows/deepseek.yml) does, is
+then reviewed again without a push, and the check follows. To update an older caller,
+copy the template's `on` and `concurrency` blocks together with the new pin: with the
+old `concurrency`, comments on different pull requests cancel each other. No review starts when
+the last one had no findings or already read the reply. In a public repository
+only its owner, members and collaborators can start one. In a caller without
+those events, the next push reads the reply. A comment's run uses the caller's
+workflow as it is on the default branch. The rules are in
+[spec 002](specs/002-a-reply-starts-a-review.md).
+
+The review needs a `DEEPSEEK_API_KEY` secret, made at
 [platform.deepseek.com](https://platform.deepseek.com), and bills DeepSeek's
 API directly rather than a subscription.
 
@@ -270,8 +282,8 @@ jobs:
       deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
 ```
 
-It runs on the ordinary `pull_request` event, never `pull_request_target`, so
-the API key is never exposed to a fork. `model` and `base-url` let a
+It never runs on `pull_request_target` and never reviews a pull request from a
+fork, so the API key is never exposed to one. `model` and `base-url` let a
 repository review with another DeepSeek model or a compatible endpoint,
 `reasoning-effort` chooses `low`, `high` (the default) or `max` thinking, and
 `max-findings` changes the limit. The reviewer is
