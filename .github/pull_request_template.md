@@ -19,11 +19,12 @@ What you actually ran and what it returned. Numbers, not adjectives.
 Cite the spec clause a behavioural change satisfies.
 -->
 
-| Check                                                                        | Result |
-| ---------------------------------------------------------------------------- | ------ |
-| `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/*.test.mjs'` |        |
-| `npx --yes prettier@3.10.3 --check .`                                        |        |
-| spec-index `--check`                                                         |        |
+| Check                                                                           | Result |
+| ------------------------------------------------------------------------------- | ------ |
+| `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/**/*.test.mjs'` |        |
+| `npm run typecheck`                                                             |        |
+| `npx --yes prettier@3.10.3 --check .`                                           |        |
+| spec-index `--check`                                                            |        |
 
 ## Risk
 

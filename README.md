@@ -292,14 +292,14 @@ fork, so the API key is never exposed to one. `model` and `base-url` let a
 repository review with another DeepSeek model or a compatible endpoint,
 `reasoning-effort` chooses `low`, `high` (the default) or `max` thinking, and
 `max-findings` changes the limit. The reviewer is
-[`.github/scripts/deepseek-review.mjs`](.github/scripts/deepseek-review.mjs),
+in [`.github/scripts/deepseek-review/`](.github/scripts/deepseek-review/),
 which the workflow checks out at its own commit, so a caller's pin fixes both.
 
 ## Changing the standard
 
 A change here reaches every repository on its next run, which is the point,
-and the risk. Run `node --test 'plugins/sdlc/scripts/*.test.mjs'` and
-`npx --yes prettier@3.10.3 --check .` before pushing, and say in the commit which
+and the risk. Run the checks in [`CLAUDE.md`](CLAUDE.md) before
+pushing, and say in the commit which
 repositories a breaking change affects. Do not bump `version` in
 [`plugin.json`](plugins/sdlc/.claude-plugin/plugin.json) by hand: a `feat:` or
 `fix:` commit makes release-please bump it, with the manifest, in the next
