@@ -4,8 +4,11 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "The packages the workflows run with npx",
-      "managerFilePatterns": ["/^\\.github/workflows/.+\\.yml$/"],
+      "description": "The packages run with npx, in the workflows and in the commands the documents give",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.yml$/",
+        "/^(?:README|CLAUDE|\\.github/pull_request_template)\\.md$/"
+      ],
       "matchStrings": [
         "npx --yes (?:--package )?(?<depName>[a-z][\\w./-]*)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
       ],

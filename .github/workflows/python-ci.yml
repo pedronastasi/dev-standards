@@ -8,9 +8,11 @@ name: Python CI (reusable)
 #       permissions: { contents: read, security-events: write }
 #       with: { python-versions: '["3.13", "3.14"]' }
 #
-# For a repository managed with uv. mypy, ruff and pytest each run when they are
-# among its dependencies, with the settings in its pyproject.toml, and are
-# skipped with a notice otherwise; the build runs when there is a build system.
+# For a repository managed with uv. mypy, ruff and pytest each run when uv.lock
+# has them, with the settings in pyproject.toml, and are skipped with a notice
+# otherwise. One that is locked but not installed, because it is in an extra or
+# in a group outside `default-groups`, fails the job rather than being skipped.
+# The build runs when there is a build system.
 # The spec check runs only when the repository has a constitution. Semgrep fails
 # on any finding; a line reviewed as safe is marked with `# nosemgrep: <rule id>`
 # and the reason beside it. Repository-specific checks stay as extra jobs in the
@@ -88,19 +90,19 @@ jobs:
 
       - name: Typecheck
         run: |
-          if [ ! -x .venv/bin/mypy ]; then echo "::notice::Typecheck: mypy is not a dependency; skipped."; exit 0; fi
+          if ! grep -q '^name = "mypy"$' uv.lock; then echo "::notice::Typecheck: mypy is not in uv.lock; skipped."; exit 0; fi
           uv run --no-sync mypy
       - name: Lint
         run: |
-          if [ ! -x .venv/bin/ruff ]; then echo "::notice::Lint: ruff is not a dependency; skipped."; exit 0; fi
+          if ! grep -q '^name = "ruff"$' uv.lock; then echo "::notice::Lint: ruff is not in uv.lock; skipped."; exit 0; fi
           uv run --no-sync ruff check
       - name: Format
         run: |
-          if [ ! -x .venv/bin/ruff ]; then echo "::notice::Format: ruff is not a dependency; skipped."; exit 0; fi
+          if ! grep -q '^name = "ruff"$' uv.lock; then echo "::notice::Format: ruff is not in uv.lock; skipped."; exit 0; fi
           uv run --no-sync ruff format --check
       - name: Test
         run: |
-          if [ ! -x .venv/bin/pytest ]; then echo "::notice::Test: pytest is not a dependency; skipped."; exit 0; fi
+          if ! grep -q '^name = "pytest"$' uv.lock; then echo "::notice::Test: pytest is not in uv.lock; skipped."; exit 0; fi
           uv run --no-sync pytest
       - name: Build
         run: |

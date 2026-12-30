@@ -13,13 +13,13 @@ through the plugin marketplace in `.claude-plugin/marketplace.json`. It has no
 
 ## Commands
 
-| Command                                                                      | Purpose                                                       |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/*.test.mjs'` | Script tests                                                  |
-| `npx --yes prettier@3 --check .`                                             | Format check                                                  |
-| `npx --yes --package renovate renovate-config-validator default.json`        | Validate the Renovate preset (and, with no file, this repo's) |
-| `node .github/scripts/embed-review.mjs`                                      | Copy `deepseek-review.mjs` into `deepseek-review.yml`         |
-| `node plugins/sdlc/scripts/spec-index.mjs --specs specs --tests .`           | Regenerate `specs/README.md`                                  |
+| Command                                                                       | Purpose                                                       |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/*.test.mjs'`  | Script tests                                                  |
+| `npx --yes prettier@3.10.3 --check .`                                         | Format check                                                  |
+| `npx --yes --package renovate@45.55.0 renovate-config-validator default.json` | Validate the Renovate preset (and, with no file, this repo's) |
+| `node .github/scripts/embed-review.mjs`                                       | Copy `deepseek-review.mjs` into `deepseek-review.yml`         |
+| `node plugins/sdlc/scripts/spec-index.mjs --specs specs --tests .`            | Regenerate `specs/README.md`                                  |
 
 ## Architecture
 
@@ -59,7 +59,7 @@ means the repository does not have that thing.
 | Tests             | Co-located `*.test.mjs` in `plugins/sdlc/scripts/` and `.github/scripts/` (`node --test`); spec-index runs with `--tests .`                                                             |
 | Spec citation     | header comment `specs/NNN-slug.md § Verification`; `(specs/NNN Vn)` in the test name                                                                                                    |
 | Bootstrap         | none                                                                                                                                                                                    |
-| Checks (CI order) | `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/*.test.mjs' && npx --yes prettier@3 --check .`                                                                          |
+| Checks (CI order) | `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/*.test.mjs' && npx --yes prettier@3.10.3 --check .`                                                                     |
 | Checks env        | none                                                                                                                                                                                    |
 | Build             | none                                                                                                                                                                                    |
 | Screenshots       | none                                                                                                                                                                                    |
