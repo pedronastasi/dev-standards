@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0 (2026-12-30)
+
+## What's Changed
+* feat: start a DeepSeek review when someone replies to one (spec 002) by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/59
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.10.0...v0.11.0
+
 ## 0.10.0 (2026-12-25)
 
 ## What's Changed
