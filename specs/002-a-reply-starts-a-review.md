@@ -52,6 +52,9 @@ from before 2026-12-30 has no such line, so what counts is when it was posted.
 The time recorded is five seconds early, because the runner's clock and GitHub's
 may differ. A reply may be read twice for that, and none is missed.
 
+Replies share 20,000 characters, the newest first. One longer than that is cut, not
+dropped, and older ones that do not fit are left out.
+
 ## On the same commit no new finding is added
 
 When a reply starts the review of a commit already reviewed, the model is told to
@@ -67,7 +70,8 @@ judge only the earlier findings. This is asked of the model, not enforced.
   no findings or read every reply, and starts one otherwise.
 - **V3.** The time and the number of findings survive from one summary to the next,
   and a summary without them counts from when it was posted.
-- **V4.** A reply written while a review was running is read by the next.
+- **V4.** A reply written while a review was running is read by the next, and one over
+  the size limit is cut, not dropped.
 - **V5.** The model is told when the commit is the same.
 - **V6.** This repository's workflow and the adopted template list both events, and
   only a push cancels a running review.

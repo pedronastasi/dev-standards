@@ -441,8 +441,13 @@ export function collectReplies(items, since, budget = 20_000) {
   const kept = [];
   let used = 0;
   for (const r of replies.reverse()) {
+    const room = budget - used;
     used += r.body.length;
-    if (used > budget) break;
+    if (used > budget) {
+      // The newest reply is cut, never dropped: it may be the only answer.
+      if (!kept.length) kept.unshift({ ...r, body: `${r.body.slice(0, room)}\n(cut to fit)` });
+      break;
+    }
     kept.unshift(r);
   }
   return kept;

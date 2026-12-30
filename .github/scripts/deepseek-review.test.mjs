@@ -279,6 +279,18 @@ test('a reply written while a review ran is read by the next (specs/002 V4)', ()
   ]);
 });
 
+test('a reply over the size budget is cut, not dropped (specs/002 V4)', () => {
+  const said = (body, created_at) => ({ user: { type: 'User', login: 'ann' }, body, created_at });
+  const long = said('x'.repeat(30), '2026-01-02T00:00:00Z');
+  const short = said('short', '2026-01-03T00:00:00Z');
+  const cut = [{ author: 'ann', body: `${'x'.repeat(10)}\n(cut to fit)` }];
+  assert.deepEqual(collectReplies([long], undefined, 10), cut);
+  // The newest reply goes first, and an older one that does not fit is left out.
+  assert.deepEqual(collectReplies([long, short], undefined, 10), [
+    { author: 'ann', body: 'short' },
+  ]);
+});
+
 test('the model is told when only the replies are new (specs/002 V5)', () => {
   const input = {
     title: 'T',
