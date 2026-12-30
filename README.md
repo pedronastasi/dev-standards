@@ -293,7 +293,7 @@ repository review with another DeepSeek model or a compatible endpoint,
 `reasoning-effort` chooses `low`, `high` (the default) or `max` thinking, and
 `max-findings` changes the limit. The reviewer is
 [`.github/scripts/deepseek-review.mjs`](.github/scripts/deepseek-review.mjs),
-embedded in the workflow, so a caller's pin fixes both.
+which the workflow checks out at its own commit, so a caller's pin fixes both.
 
 ## Changing the standard
 
