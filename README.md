@@ -8,6 +8,7 @@ repositories had diverged by over a hundred lines within weeks.
 | -------------------------------------------------------- | ---------------------------------------------------------------------- |
 | [`sdlc` plugin](plugins/sdlc/)                           | Claude Code skills for specs, ADRs, implementing specs, issues and PRs |
 | [Node CI](.github/workflows/node-ci.yml)                 | A reusable workflow: checks, spec metadata, secrets, Semgrep, CodeQL   |
+| [Python CI](.github/workflows/python-ci.yml)             | The same for a Python repository managed with uv                       |
 | [Release](.github/workflows/release-please.yml)          | A reusable release-please workflow                                     |
 | [Release commit](.github/workflows/release-commit.yml)   | A reusable check: is this commit a release? Deploys gate on it         |
 | [DeepSeek Review](.github/workflows/deepseek-review.yml) | A reusable workflow: a DeepSeek code review on every PR                |
@@ -58,6 +59,10 @@ jobs:
     permissions: { contents: read, security-events: write }
     with: { node-versions: '[22, 24]' }
 ```
+
+A Python repository calls `python-ci.yml` instead, with
+`python-versions: '["3.13", "3.14"]'`. It installs with uv and runs mypy, ruff,
+pytest and the build, each when the repository has it.
 
 ```yaml
 # .github/workflows/deploy.yml: deploys a release once CI passes on it
@@ -116,8 +121,8 @@ gh api -X PATCH repos/<owner>/<repo> -F delete_branch_on_merge=true
 
 Private repositories in an organisation without GitHub Advanced Security pass
 `codeql: false`. Semgrep still runs there: its open rules for JavaScript,
-TypeScript, React and Node.js need no account, and any finding fails the
-build. A line reviewed as safe is marked `// nosemgrep: <rule id>` with the
+TypeScript, React, Node.js and Python need no account, and any finding fails the
+build. A line reviewed as safe is marked `// nosemgrep: <rule id>` (`#` in Python) with the
 reason beside it, rather than switching the rule off; `semgrep-rules` changes
 the packs and `semgrep: false` skips the scan.
 
@@ -294,7 +299,7 @@ embedded in the workflow, so a caller's pin fixes both.
 
 A change here reaches every repository on its next run, which is the point,
 and the risk. Run `node --test 'plugins/sdlc/scripts/*.test.mjs'` and
-`npx prettier --check .` before pushing, and say in the commit which
+`npx --yes prettier@3.10.3 --check .` before pushing, and say in the commit which
 repositories a breaking change affects. Do not bump `version` in
 [`plugin.json`](plugins/sdlc/.claude-plugin/plugin.json) by hand: a `feat:` or
 `fix:` commit makes release-please bump it, with the manifest, in the next

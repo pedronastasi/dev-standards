@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push: { branches: [main] }
+  pull_request:
+
+# A new push to a pull request cancels the run still going for its previous
+# commit. Every other run, such as a push to main, gets a group of its own, so
+# it is never queued behind another or cancelled: deploys and releases wait for it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Typecheck, lint, format, tests, build, spec metadata, Renovate config,
+  # secrets, Semgrep and CodeQL: https://github.com/pedronastasi/dev-standards
+  standard:
+    uses: pedronastasi/dev-standards/.github/workflows/python-ci.yml@main
+    permissions: { contents: read, security-events: write }
+    with:
+      python-versions: '["3.13", "3.14"]'
+      codeql: true
+
+  # Checks only this repository has go here as extra jobs.

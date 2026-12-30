@@ -23,8 +23,8 @@ branches — and specified with `/sdlc:spec` where it changes behaviour.
 
 ## Step 0 — Read, then interview
 
-Read first, so the questions are informed: `README*`, `package.json`, the
-lockfile (which package manager?), `.github/workflows/`, existing `CLAUDE.md`,
+Read first, so the questions are informed: `README*`, `package.json` or
+`pyproject.toml`, the lockfile (which package manager?), `.github/workflows/`, existing `CLAUDE.md`,
 `CONTRIBUTING.md`, and `git log --oneline | head -30`. Run
 `git ls-files | grep -iE 'credential|secret|\.env$|\.pem$|key'`: a committed
 secret is reported to the user before anything else, because it must be
@@ -55,6 +55,24 @@ Then ask, in one `AskUserQuestion` round, skipping what the reading answers:
 
 Play the plan back as a list of files, then write them all without stopping.
 
+## A Python repository
+
+The templates are written for Node and pnpm. For Python, managed with uv, the
+steps are the same with these values:
+
+| Where                            | Value                                                                                                                                                                                                                               |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conventions: Tests               | `tests/`                                                                                                                                                                                                                            |
+| Conventions: Bootstrap           | `uv sync --locked`                                                                                                                                                                                                                  |
+| Conventions: Checks (CI order)   | `uv run mypy && uv run ruff check && uv run ruff format --check && uv run pytest`, each one the repository has                                                                                                                      |
+| Conventions: Build               | `uv build`, or `none` without a build system                                                                                                                                                                                        |
+| CI (step 7)                      | `templates/workflows/ci-python.yml`, saved as `ci.yml`, with `python-versions` set to every version `requires-python` admits                                                                                                        |
+| Releases (step 8)                | `"release-type": "python"`; the manifest takes the version in `pyproject.toml`                                                                                                                                                      |
+| Releases (step 8), `extra-files` | In the `"."` package: `{ "type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name.value=='<name>')].version" }`, with the project's name. Without it a release leaves `uv.lock` behind and `uv sync --locked` fails on it |
+
+A repository that uses another manager has no shared CI: say so, and offer to
+move it to uv as separate work.
+
 ## Steps — after the plan is approved
 
 1. **Branch**: `git switch -c chore/adopt-dev-standards` from an up-to-date
@@ -80,9 +98,9 @@ Play the plan back as a list of files, then write them all without stopping.
    `templates/pull_request_template.md`, with the Verification rows set to the
    repository's real check commands.
 7. **CI**: `.github/workflows/ci.yml` from `templates/workflows/ci.yml`. Set
-   `node-versions` to every Node line `engines` admits and `codeql` per
-   question 5. Move repository-specific checks from the old workflow into
-   extra jobs there; delete the old workflow files it replaces.
+   `node-versions` to every Node line `engines` admits (Python: the table above)
+   and `codeql` per question 5. Move repository-specific checks from the old
+   workflow into extra jobs there; delete the old workflow files it replaces.
    Copy `templates/workflows/deepseek.yml` too, unchanged. It runs only once
    a `DEEPSEEK_API_KEY` secret exists; tell the user, since it cannot be done
    from a branch.
@@ -154,7 +172,7 @@ in settings, until the user approves the gaps to close.
    | Conventions   | Every key of `templates/claude-conventions.md`, each value true: its paths exist and its commands run                                                                                                                                                           |
    | Constitution  | Present, with the clauses numbered without gaps                                                                                                                                                                                                                 |
    | Indexes       | spec-index `--check` passes; every ADR has a row in the ADR index                                                                                                                                                                                               |
-   | CI            | `ci.yml` calls `node-ci.yml`; `deepseek.yml` is there with the template's `on` and `concurrency` blocks, and its `DEEPSEEK_API_KEY` secret exists, in the repository or the organisation                                                                        |
+   | CI            | `ci.yml` calls `node-ci.yml` or `python-ci.yml`; `deepseek.yml` is there with the template's `on` and `concurrency` blocks, and its `DEEPSEEK_API_KEY` secret exists, in the repository or the organisation                                                     |
    | Releases      | `release.yml`, `release-please-config.json` and the manifest exist, Actions may open pull requests, releases have in fact been published, and the release PR's checks run without approval (`release.yml` passes the release App's secrets, to a pinned commit) |
    | Deploys       | `deploy.yml` waits for CI and gates on `is-newest-release` (ADR-0002); nothing deploys on a plain push to `main`                                                                                                                                                |
    | Promotions    | The production workflow gates on `is-release` and fails on any other commit but one named pre-release exception, gone once production has a release to roll back to (ADR-0004)                                                                                  |

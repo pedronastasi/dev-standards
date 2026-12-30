@@ -22,7 +22,7 @@ Cite the spec clause a behavioural change satisfies.
 | Check                                                                        | Result |
 | ---------------------------------------------------------------------------- | ------ |
 | `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/*.test.mjs'` |        |
-| `npx --yes prettier@3 --check .`                                             |        |
+| `npx --yes prettier@3.10.3 --check .`                                        |        |
 | spec-index `--check`                                                         |        |
 
 ## Risk

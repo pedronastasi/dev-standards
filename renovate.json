@@ -1,4 +1,26 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>pedronastasi/dev-standards"]
+  "extends": ["github>pedronastasi/dev-standards"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The packages run with npx, in the workflows and in the commands the documents give",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.yml$/",
+        "/^(?:README|CLAUDE|\\.github/pull_request_template)\\.md$/"
+      ],
+      "matchStrings": [
+        "npx --yes (?:--package )?(?<depName>[a-z][\\w./-]*)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "gitleaks, with the checksum of its download",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.yml$/"],
+      "matchStrings": ["VERSION: (?<currentValue>v\\S+)\\s+SHA256: (?<currentDigest>[0-9a-f]{64})"],
+      "depNameTemplate": "gitleaks/gitleaks",
+      "datasourceTemplate": "github-release-attachments"
+    }
+  ]
 }

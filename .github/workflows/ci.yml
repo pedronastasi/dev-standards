@@ -32,14 +32,14 @@ jobs:
         run: node plugins/sdlc/scripts/spec-index.mjs --check --specs specs --tests .
       - name: Format
         if: matrix.node == 24
-        run: npx --yes prettier@3 --check .
+        run: npx --yes prettier@3.10.3 --check .
       # Every repository extending the preset breaks if it is invalid, and a bad
       # repository config fails silently: the bot just stops opening PRs.
       - name: Validate Renovate preset and config
         if: matrix.node == 24
         run: |
-          npx --yes --package renovate renovate-config-validator default.json
-          npx --yes --package renovate renovate-config-validator
+          npx --yes --package renovate@45.55.0 renovate-config-validator default.json
+          npx --yes --package renovate@45.55.0 renovate-config-validator
 
   secrets:
     runs-on: ubuntu-latest
@@ -48,16 +48,14 @@ jobs:
         with: { fetch-depth: 0 }
       - name: Install gitleaks
         env:
-          GH_TOKEN: ${{ github.token }}
+          VERSION: v8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
         run: |
-          # Retried, because GitHub answers with an occasional 5xx. Each download
-          # goes to a file, which curl truncates before a retry; a pipe would
-          # keep the partial output. If every attempt fails, so does the job.
-          fetch() { curl -sSfL --retry 5 --retry-delay 5 --retry-all-errors "$@"; }
-          fetch -H "Authorization: Bearer $GH_TOKEN" -o "$RUNNER_TEMP/gitleaks.json" https://api.github.com/repos/gitleaks/gitleaks/releases/latest
-          GITLEAKS_VERSION=$(grep -oP '"tag_name":\s*"v\K[^"]+' "$RUNNER_TEMP/gitleaks.json" || true)
-          if [ -z "$GITLEAKS_VERSION" ]; then echo "::error::Could not resolve the latest gitleaks version"; exit 1; fi
-          fetch -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          # Retried, because GitHub answers with an occasional 5xx. If every
+          # attempt fails, or the file is not the one expected, so does the job.
+          curl -sSfL --retry 5 --retry-delay 5 --retry-all-errors -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/${VERSION}/gitleaks_${VERSION#v}_linux_x64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
           tar xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
           sudo mv "$RUNNER_TEMP/gitleaks" /usr/local/bin/
       - name: Scan history for committed secrets
