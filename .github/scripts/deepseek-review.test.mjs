@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import {
   MARKER,
+  MAX_SEEN,
   MAX_OUTPUT_TOKENS,
   BUDGETS,
   DIFF_CHARS,
@@ -31,6 +32,7 @@ import {
   isBlocking,
   joinPatches,
   layoutFrom,
+  markSeen,
   maxToolCalls,
   onChangedLine,
   openRepository,
@@ -289,6 +291,60 @@ test('a reply over the size budget is cut, not dropped (specs/002 V4)', () => {
   assert.deepEqual(collectReplies([long, short], undefined, 10), [
     { author: 'ann', body: 'short' },
   ]);
+});
+
+test('each comment the review reads gets 👀 (specs/002 V7)', async () => {
+  const at = '2026-12-30T10:00:00Z';
+  const user = { login: 'ana', type: 'User' };
+  const replies = collectReplies([
+    { id: 1, user, body: 'below', created_at: at },
+    { id: 2, user, body: 'on a line', created_at: at, path: 'a.ts', line: 3 },
+    { id: 3, user, body: 'a review', submitted_at: at },
+  ]);
+  const reacted = [];
+  await markSeen(replies, async (...reaction) => reacted.push(reaction));
+  assert.deepEqual(reacted, [
+    ['pulls/comments/2', 'eyes'],
+    ['issues/comments/1', 'eyes'],
+  ]);
+});
+
+test('many comments, or a refused reaction, cost few requests (specs/002 V7)', async () => {
+  const replies = Array.from({ length: MAX_SEEN + 5 }, (_, i) => ({
+    comment: `issues/comments/${i + 1}`,
+  }));
+  const reacted = [];
+  await markSeen(replies, async comment => reacted.push(comment));
+  assert.equal(reacted.length, MAX_SEEN);
+  assert.equal(reacted[0], replies.at(-1).comment);
+
+  let tried = 0;
+  const logged = [];
+  await markSeen(
+    replies,
+    async () => {
+      tried += 1;
+      throw new Error('403');
+    },
+    line => logged.push(line),
+  );
+  assert.equal(tried, 1);
+  assert.deepEqual(logged, [`No reaction on ${replies.at(-1).comment}: 403`]);
+});
+
+test('a comment left out for size gets no 👀 (specs/002 V7)', async () => {
+  const user = { login: 'ana', type: 'User' };
+  const replies = collectReplies(
+    [
+      { id: 1, user, body: 'x'.repeat(10), created_at: '2026-12-30T10:00:00Z' },
+      { id: 2, user, body: 'y'.repeat(10), created_at: '2026-12-30T10:01:00Z' },
+    ],
+    undefined,
+    15,
+  );
+  const reacted = [];
+  await markSeen(replies, async comment => reacted.push(comment));
+  assert.deepEqual(reacted, ['issues/comments/2']);
 });
 
 test('the model is told when only the replies are new (specs/002 V5)', () => {

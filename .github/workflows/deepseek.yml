@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   review:
-    uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@c04980eb73ade2daa6f49520fc95a64b929da905 # 2026-12-30, dev-standards#59
+    uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@24225d76b20c0a5ff1c2c47f94e51e5df503c44a # 2026-12-30, dev-standards#63
     permissions: { contents: read, pull-requests: write, checks: write }
     secrets:
       deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}

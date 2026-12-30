@@ -437,6 +437,9 @@ export function collectReplies(items, since, budget = 20_000) {
     .map(c => ({
       author: `${c.user.login}${c.path ? ` on ${c.path}${c.line ? `:${c.line}` : ''}` : ''}`,
       body: c.body,
+      // Where to react to it. A review's own text takes no reaction.
+      ...(c.id &&
+        !c.submitted_at && { comment: `${c.path ? 'pulls' : 'issues'}/comments/${c.id}` }),
     }));
   const kept = [];
   let used = 0;
@@ -451,6 +454,28 @@ export function collectReplies(items, since, budget = 20_000) {
     kept.unshift(r);
   }
   return kept;
+}
+
+/** The most comments one review reacts to: anyone may write on a public repository. */
+export const MAX_SEEN = 20;
+
+/**
+ * Puts 👀 on the comments the review is about to read, the newest first, so that
+ * whoever wrote one sees it was picked up. GitHub keeps one per comment, so a
+ * comment read twice has one. It is only a sign, and the review needs GitHub's
+ * request limit more: there are at most `MAX_SEEN`, and the first that fails is
+ * logged and ends them.
+ */
+export async function markSeen(replies, react, log = console.log) {
+  const comments = replies.map(r => r.comment).filter(Boolean);
+  for (const comment of comments.reverse().slice(0, MAX_SEEN)) {
+    try {
+      await react(comment, 'eyes');
+    } catch (error) {
+      log(`No reaction on ${comment}: ${error.message}`);
+      return;
+    }
+  }
 }
 
 /**
@@ -1669,6 +1694,11 @@ async function main() {
   if (settled) {
     console.log(`No review: ${settled}.`);
     return;
+  }
+  if (!env.DRY_RUN) {
+    await markSeen(replies, (comment, content) =>
+      github(`${repo}/${comment}/reactions`, { method: 'POST', body: { content } }),
+    );
   }
 
   // A private file is listed by name only: its patch is withheld here, before
