@@ -581,17 +581,6 @@ test('renderSummary says when the review is a second, lighter one', () => {
   assert.doesNotMatch(renderSummary(base), /second one/);
 });
 
-test('the workflow embeds this exact reviewer', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { embed, SCRIPT, WORKFLOW } = await import('./embed-review.mjs');
-  const workflow = readFileSync(WORKFLOW, 'utf8');
-  assert.equal(
-    embed(workflow, readFileSync(SCRIPT, 'utf8')),
-    workflow,
-    'run node .github/scripts/embed-review.mjs',
-  );
-});
-
 test('resolveCitation returns the path unchanged when it has an extension', async () => {
   const dirCache = new Map();
   const result = await resolveCitation('specs/022-bunny-video-links.md', 'o/r', 'main', dirCache);

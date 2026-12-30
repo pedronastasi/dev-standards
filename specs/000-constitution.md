@@ -34,12 +34,13 @@ _Enforced by:_ review, and the non-English check in `/sdlc:open-pr`.
 Repositories consume this one through the `sdlc` plugin or by calling its
 reusable workflows pinned to a full commit. Nothing here asks a repository to
 copy a skill or a workflow body; a template is either filled-in values or a
-file that points back here. Code a reusable workflow runs is embedded in the
-workflow itself, so the caller's pin covers it.
+file that points back here. Code a reusable workflow runs comes from the
+workflow's own commit, so the caller's pin covers it.
 
-_Enforced by:_ review; for the DeepSeek reviewer, a test that fails when
-the workflow's embedded copy differs from `deepseek-review.mjs`.
-_Rationale:_ ADR-0001 — copies drifted by a hundred lines within weeks.
+_Enforced by:_ review; for the DeepSeek reviewer, a test that the workflow
+checks its script out at its own commit, and stops without one.
+_Rationale:_ ADR-0001 — copies drifted by a hundred lines within weeks. Reworded
+by ADR-0008, which took the reviewer's code out of the workflow's text.
 
 ## C4. The reviewer never leaks what a repository keeps private
 

@@ -1,6 +1,7 @@
 // What the workflows run is pinned, and the jobs two of them share stay the same.
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 
 const DIR = new URL('../workflows/', import.meta.url);
@@ -68,4 +69,35 @@ test('ci.yml installs the same gitleaks as the reusable workflows', () => {
     jobs(name).secrets.match(/- name: Install gitleaks\n[\s\S]*?(?=\n {6}- )/);
   assert.ok(install('ci.yml'));
   assert.equal(install('ci.yml')[0], install('node-ci.yml')[0]);
+});
+
+// A caller's pin covers the reviewer only if both come from one commit (C3,
+// docs/adr/0008).
+test('the DeepSeek workflow runs the reviewer of its own commit', () => {
+  const steps = code('deepseek-review.yml')
+    .split(/^ {4}steps:\n/m)[1]
+    .split(/^ {6}- /m)
+    .slice(1);
+  const [guard, checkout, , review, ...rest] = steps;
+  assert.deepEqual(rest, []);
+  assert.match(guard, /REPOSITORY: \$\{\{ job\.workflow_repository \}\}/);
+  assert.match(guard, /SHA: \$\{\{ job\.workflow_sha \}\}/);
+  assert.match(checkout, /^uses: actions\/checkout@/);
+  assert.match(checkout, /repository: \$\{\{ job\.workflow_repository \}\}/);
+  assert.match(checkout, /ref: \$\{\{ job\.workflow_sha \}\}/);
+  const script = review.match(/run: node (\S+)\n/)[1];
+  assert.ok(existsSync(new URL(`../../${script}`, import.meta.url)), script);
+});
+
+test('the DeepSeek workflow stops when GitHub gives no commit to run', () => {
+  const guard = code('deepseek-review.yml')
+    .match(/run: \|\n([\s\S]*?)\n {6}- uses/)[1]
+    .replace(/^ {10}/gm, '');
+  const status = (REPOSITORY, SHA) =>
+    spawnSync('bash', ['-e', '-c', guard], { env: { ...process.env, REPOSITORY, SHA } }).status;
+  const sha = 'a'.repeat(40);
+  assert.equal(status('owner/name', sha), 0);
+  assert.equal(status('owner/name', ''), 1);
+  assert.equal(status('', sha), 1);
+  assert.equal(status('owner/name', 'main'), 1);
 });

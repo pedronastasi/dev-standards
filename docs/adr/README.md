@@ -13,3 +13,4 @@ record that supersedes it.
 | [0005](0005-the-reviewer-explores-code-with-read-only-tools.md)         | The reviewer explores code with read-only tools                                  | accepted |
 | [0006](0006-a-github-app-opens-the-release-pull-request.md)             | A GitHub App opens the release pull request                                      | accepted |
 | [0007](0007-a-reply-starts-a-review.md)                                 | A reply starts a review                                                          | accepted |
+| [0008](0008-the-reviewer-runs-from-its-own-commit.md)                   | The reviewer runs from its own commit, not from the workflow's text              | accepted |

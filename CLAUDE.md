@@ -18,7 +18,6 @@ through the plugin marketplace in `.claude-plugin/marketplace.json`. It has no
 | `node --test 'plugins/sdlc/scripts/*.test.mjs' '.github/scripts/*.test.mjs'`  | Script tests                                                  |
 | `npx --yes prettier@3.10.3 --check .`                                         | Format check                                                  |
 | `npx --yes --package renovate@45.55.0 renovate-config-validator default.json` | Validate the Renovate preset (and, with no file, this repo's) |
-| `node .github/scripts/embed-review.mjs`                                       | Copy `deepseek-review.mjs` into `deepseek-review.yml`         |
 | `node plugins/sdlc/scripts/spec-index.mjs --specs specs --tests .`            | Regenerate `specs/README.md`                                  |
 
 ## Architecture
@@ -37,9 +36,9 @@ through the plugin marketplace in `.claude-plugin/marketplace.json`. It has no
   screenshots and publishes them on the repository's `pr-screenshots` branch,
   per `skills/screenshots/SKILL.md`. It runs from the plugin cache and gets
   Playwright through `npx`.
-- `.github/scripts/deepseek-review.mjs` is the reviewer's source. It is
-  embedded into `deepseek-review.yml` by `embed-review.mjs`, so a caller's pin
-  covers the code it runs; edit the `.mjs`, then re-embed.
+- `.github/scripts/deepseek-review.mjs` is the reviewer. `deepseek-review.yml`
+  checks it out at the workflow's own commit, so a caller's pin covers the code
+  it runs (ADR-0008).
 - `.github/workflows/ci.yml`, `deepseek.yml` and `release.yml` are this
   repository's own workflows; the others are reusable ones for callers.
 

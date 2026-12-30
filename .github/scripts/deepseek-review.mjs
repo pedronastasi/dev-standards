@@ -18,9 +18,8 @@
 // The model may also read more of the repository, and of others with the same
 // owner, through three read-only tools: specs/001-the-reviewer-explores-code.md.
 //
-// The workflow runs a copy of this file embedded in it, so a caller's pin on
-// the workflow pins the reviewer too. After editing this file, run
-// `node .github/scripts/embed-review.mjs`; a test fails while the two differ.
+// The workflow checks this file out at its own commit, so a caller's pin on the
+// workflow pins the reviewer too: docs/adr/0008.
 
 import { createSign } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -1854,9 +1853,8 @@ async function main() {
   );
 }
 
-// Run directly, or piped into `node --input-type=module` as the workflow does
-// (no script path then); imported by the tests, it only exports.
-if (!process.argv[1] || import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Run by the workflow; imported by the tests, it only exports.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error => {
     console.error(`::error::${error.message}`);
     process.exit(1);
