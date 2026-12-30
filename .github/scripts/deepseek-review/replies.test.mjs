@@ -1,3 +1,5 @@
+// specs/002-a-reply-starts-a-review.md § Verification
+
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

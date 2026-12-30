@@ -1,3 +1,5 @@
+// specs/001-the-reviewer-explores-code.md § Verification
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseReview } from './findings.ts';

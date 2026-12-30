@@ -1,3 +1,5 @@
+// specs/002-a-reply-starts-a-review.md § Verification
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { systemPrompt, userPrompt } from './prompts.ts';

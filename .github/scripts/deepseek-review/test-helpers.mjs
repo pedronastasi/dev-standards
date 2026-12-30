@@ -46,7 +46,6 @@ export const CLAUDE_MD = [
 
 export const PRIVATE = parsePrivatePaths('config/\nevals/ , docs/x.md\n# a note\n**/*.secret.json');
 
-// specs/001-the-reviewer-explores-code.md § Verification
 /** One tar entry, as `git archive` writes it. */
 export function tarEntry(name, body = '', type = '0') {
   const bytes = Buffer.from(body);

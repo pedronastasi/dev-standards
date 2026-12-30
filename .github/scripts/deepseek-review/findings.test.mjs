@@ -1,3 +1,6 @@
+// specs/001-the-reviewer-explores-code.md § Verification
+// specs/002-a-reply-starts-a-review.md § Verification
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BLOCKING, hasEvidence, isBlocking, parseReview, withoutCopies } from './findings.ts';
