@@ -46,8 +46,8 @@ because it is of old code.
 ## A comment being read has 👀
 
 A review takes minutes, and one that a comment starts is not among the pull
-request's checks. So before it asks the model, the review reacts with 👀 to every
-comment it is about to read, whether a comment or a push started it. The reaction
+request's checks. So before it asks the model, the review reacts with 👀 to the
+comments it is about to read, whether a comment or a push started it. The reaction
 stays; the new summary says that the review ended.
 
 - A comment that waits for a running review gets it when its own review starts.
@@ -55,7 +55,10 @@ stays; the new summary says that the review ended.
   size.
 - The text of a submitted review gets none: GitHub's REST API has no reaction
   for it.
-- A reaction that fails is logged and stops nothing.
+- The 20 newest get it, a number chosen and not measured. On a public repository
+  anyone can write hundreds, and each reaction spends from the request limit the
+  review needs to post its answer.
+- The first reaction that fails is logged and ends the others. The review goes on.
 
 👀 with no summary after 50 minutes, the job's limit, means the review failed. Its
 run, in the Actions tab, says why.
@@ -93,9 +96,10 @@ judge only the earlier findings. This is asked of the model, not enforced.
 - **V6.** This repository's workflow and the adopted template list both events, and
   only a push cancels a running review.
 - **V7.** Each comment read, below the pull request or on a line, gets one 👀 at its
-  own address. A review's text and a comment left out for size get none, and a
-  reaction that fails does not stop the others.
+  own address, the newest first and 20 at most. A review's text and a comment left
+  out for size get none, and a reaction that fails ends the others and not the
+  review.
 
 **What this does not prove.** The workflow's own condition, on who comments and
 where, is an expression only GitHub evaluates. That the workflow's token may react
-was tried on this repository.
+was tried on pull request 63 of this repository, on 2026-12-30.

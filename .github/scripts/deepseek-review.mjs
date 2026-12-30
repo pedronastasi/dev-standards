@@ -456,18 +456,24 @@ export function collectReplies(items, since, budget = 20_000) {
   return kept;
 }
 
+/** The most comments one review reacts to: anyone may write on a public repository. */
+export const MAX_SEEN = 20;
+
 /**
- * Puts 👀 on each comment the review is about to read, so that whoever wrote it
- * sees it was picked up. GitHub keeps one per comment, so a comment read twice
- * has one. It is only a sign: one that fails is logged, and the review goes on.
+ * Puts 👀 on the comments the review is about to read, the newest first, so that
+ * whoever wrote one sees it was picked up. GitHub keeps one per comment, so a
+ * comment read twice has one. It is only a sign, and the review needs GitHub's
+ * request limit more: there are at most `MAX_SEEN`, and the first that fails is
+ * logged and ends them.
  */
 export async function markSeen(replies, react, log = console.log) {
-  for (const { comment } of replies) {
-    if (!comment) continue;
+  const comments = replies.map(r => r.comment).filter(Boolean);
+  for (const comment of comments.reverse().slice(0, MAX_SEEN)) {
     try {
       await react(comment, 'eyes');
     } catch (error) {
       log(`No reaction on ${comment}: ${error.message}`);
+      return;
     }
   }
 }

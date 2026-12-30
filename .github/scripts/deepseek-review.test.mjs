@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import {
   MARKER,
+  MAX_SEEN,
   MAX_OUTPUT_TOKENS,
   BUDGETS,
   DIFF_CHARS,
@@ -301,20 +302,34 @@ test('each comment the review reads gets 👀 (specs/002 V7)', async () => {
     { id: 3, user, body: 'a review', submitted_at: at },
   ]);
   const reacted = [];
+  await markSeen(replies, async (...reaction) => reacted.push(reaction));
+  assert.deepEqual(reacted, [
+    ['pulls/comments/2', 'eyes'],
+    ['issues/comments/1', 'eyes'],
+  ]);
+});
+
+test('many comments, or a refused reaction, cost few requests (specs/002 V7)', async () => {
+  const replies = Array.from({ length: MAX_SEEN + 5 }, (_, i) => ({
+    comment: `issues/comments/${i + 1}`,
+  }));
+  const reacted = [];
+  await markSeen(replies, async comment => reacted.push(comment));
+  assert.equal(reacted.length, MAX_SEEN);
+  assert.equal(reacted[0], replies.at(-1).comment);
+
+  let tried = 0;
   const logged = [];
   await markSeen(
     replies,
-    async (comment, content) => {
-      reacted.push([comment, content]);
-      if (comment === 'issues/comments/1') throw new Error('403');
+    async () => {
+      tried += 1;
+      throw new Error('403');
     },
     line => logged.push(line),
   );
-  assert.deepEqual(reacted.sort(), [
-    ['issues/comments/1', 'eyes'],
-    ['pulls/comments/2', 'eyes'],
-  ]);
-  assert.deepEqual(logged, ['No reaction on issues/comments/1: 403']);
+  assert.equal(tried, 1);
+  assert.deepEqual(logged, [`No reaction on ${replies.at(-1).comment}: 403`]);
 });
 
 test('a comment left out for size gets no 👀 (specs/002 V7)', async () => {
