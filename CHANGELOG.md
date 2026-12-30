@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.0 (2026-12-30)
+
+## What's Changed
+* feat: add a reusable CI for Python repositories by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/61
+* feat: react with 👀 to each comment the reviewer reads (spec 002) by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/63
+* refactor: run the reviewer from its own file, at the workflow's commit by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/64
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.11.0...v0.12.0
+
 ## 0.11.0 (2026-12-30)
 
 ## What's Changed
