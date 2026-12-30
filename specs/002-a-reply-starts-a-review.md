@@ -43,6 +43,23 @@ comment starts a full review.
 A comment waits for a running review instead of cancelling it. A push cancels it,
 because it is of old code.
 
+## A comment being read has 👀
+
+A review takes minutes, and one that a comment starts is not among the pull
+request's checks. So before it asks the model, the review reacts with 👀 to every
+comment it is about to read, whether a comment or a push started it. The reaction
+stays; the new summary says that the review ended.
+
+- A comment that waits for a running review gets it when its own review starts.
+- A comment that starts no review gets none, nor does an older one left out for
+  size.
+- The text of a submitted review gets none: GitHub's REST API has no reaction
+  for it.
+- A reaction that fails is logged and stops nothing.
+
+👀 with no summary after 50 minutes, the job's limit, means the review failed. Its
+run, in the Actions tab, says why.
+
 ## No reply is lost while the model thinks
 
 Each summary records, in a hidden line, when its review read the replies. The next
@@ -75,6 +92,10 @@ judge only the earlier findings. This is asked of the model, not enforced.
 - **V5.** The model is told when the commit is the same.
 - **V6.** This repository's workflow and the adopted template list both events, and
   only a push cancels a running review.
+- **V7.** Each comment read, below the pull request or on a line, gets one 👀 at its
+  own address. A review's text and a comment left out for size get none, and a
+  reaction that fails does not stop the others.
 
 **What this does not prove.** The workflow's own condition, on who comments and
-where, is an expression only GitHub evaluates.
+where, is an expression only GitHub evaluates. That the workflow's token may react
+was tried on this repository.
