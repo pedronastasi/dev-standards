@@ -41,8 +41,10 @@ Rejected:
 
 ## Consequences
 
-- Every caller has to list the two events in its own `deepseek.yml`, and bump its
-  pin. Until it does, a reply waits for the next push, as before.
+- Every caller has to change three things together in its own `deepseek.yml`: list
+  the two events, replace its `concurrency` block with the template's, and bump its
+  pin. The old block gives every `issue_comment` the same group, so comments on
+  different pull requests would cancel each other. Until it changes, a reply waits for the next push, as before.
 - A comment that answers nothing also starts a review while findings are open.
 - A comment's run uses the default branch's workflow and is not among the pull
   request's checks. Its result is: a new summary, and the `DeepSeek Review` check

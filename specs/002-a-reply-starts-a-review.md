@@ -1,6 +1,7 @@
 ---
 status: implemented
 implemented: 2026-12-30
+pr: 59
 constitution: [C3, C4]
 adr: [0007]
 ---
@@ -19,7 +20,8 @@ drops the findings the replies settle, posts a new summary and sets the
 blocking the merge.
 
 The caller's workflow has to list `issue_comment` and
-`pull_request_review_comment`. A review submitted with a text and no comment on a
+`pull_request_review_comment`, and to take its `concurrency` block from the adopted
+template, which counts a comment under its own pull request. A review submitted with a text and no comment on a
 line starts nothing; the next review reads it.
 
 ## Who can start one

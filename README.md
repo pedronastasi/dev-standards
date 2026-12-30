@@ -259,7 +259,9 @@ its text. If the second answer cannot be read either, the job fails.
 on the line. A caller that listens to `issue_comment` and
 `pull_request_review_comment`, as the
 [template](plugins/sdlc/skills/adopt/templates/workflows/deepseek.yml) does, is
-then reviewed again without a push, and the check follows. No review starts when
+then reviewed again without a push, and the check follows. To update an older caller,
+copy the template's `on` and `concurrency` blocks together with the new pin: with the
+old `concurrency`, comments on different pull requests cancel each other. No review starts when
 the last one had no findings or already read the reply. In a public repository
 only its owner, members and collaborators can start one. In a caller without
 those events, the next push reads the reply. A comment's run uses the caller's
