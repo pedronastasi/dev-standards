@@ -1,0 +1,197 @@
+name: Python CI (reusable)
+
+# Called from each repository's own .github/workflows/ci.yml:
+#
+#   jobs:
+#     standard:
+#       uses: pedronastasi/dev-standards/.github/workflows/python-ci.yml@main
+#       permissions: { contents: read, security-events: write }
+#       with: { python-versions: '["3.13", "3.14"]' }
+#
+# For a repository managed with uv. mypy, ruff and pytest each run when they are
+# among its dependencies, with the settings in its pyproject.toml, and are
+# skipped with a notice otherwise; the build runs when there is a build system.
+# The spec check runs only when the repository has a constitution. Semgrep fails
+# on any finding; a line reviewed as safe is marked with `# nosemgrep: <rule id>`
+# and the reason beside it. Repository-specific checks stay as extra jobs in the
+# caller's workflow.
+#
+# Every job but `verify` is also in node-ci.yml, word for word but for the
+# language CodeQL reads; a test holds them together. A third workflow both
+# called would rename the checks that callers' branch rules require.
+
+on:
+  workflow_call:
+    inputs:
+      python-versions:
+        description: JSON array of Python versions, quoted so 3.10 is not read as 3.1; every one `requires-python` admits.
+        type: string
+        default: '["3.14"]'
+      specs-dir:
+        type: string
+        default: specs
+      adr-dir:
+        type: string
+        default: docs/adr
+      tests-dir:
+        type: string
+        default: tests
+      cite-pattern:
+        description: Regex whose first group is the cited spec number.
+        type: string
+        default: 'specs/(\d{3})'
+      codeql:
+        description: CodeQL needs GitHub Advanced Security on private organisation repositories; set false there.
+        type: boolean
+        default: true
+      semgrep:
+        description: Scan the code with Semgrep's open rules. Free on private repositories too.
+        type: boolean
+        default: true
+      semgrep-rules:
+        description: Space-separated Semgrep rule packs or files.
+        type: string
+        default: 'p/python'
+      standards-ref:
+        description: Ref of pedronastasi/dev-standards whose spec-index script is run. Match the ref in `uses:`.
+        type: string
+        default: main
+      system-packages:
+        description: Space-separated apt packages the checks need, such as ffmpeg, installed before them. Empty installs none.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ${{ fromJSON(inputs.python-versions) }}
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: System packages
+        if: inputs.system-packages != ''
+        env: { PACKAGES: '${{ inputs.system-packages }}' }
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends $PACKAGES
+
+      - run: uv sync --locked
+
+      - name: Typecheck
+        run: |
+          if [ ! -x .venv/bin/mypy ]; then echo "::notice::Typecheck: mypy is not a dependency; skipped."; exit 0; fi
+          uv run --no-sync mypy
+      - name: Lint
+        run: |
+          if [ ! -x .venv/bin/ruff ]; then echo "::notice::Lint: ruff is not a dependency; skipped."; exit 0; fi
+          uv run --no-sync ruff check
+      - name: Format
+        run: |
+          if [ ! -x .venv/bin/ruff ]; then echo "::notice::Format: ruff is not a dependency; skipped."; exit 0; fi
+          uv run --no-sync ruff format --check
+      - name: Test
+        run: |
+          if [ ! -x .venv/bin/pytest ]; then echo "::notice::Test: pytest is not a dependency; skipped."; exit 0; fi
+          uv run --no-sync pytest
+      - name: Build
+        run: |
+          if ! grep -q '^\[build-system\]' pyproject.toml; then echo "::notice::Build: no build system; skipped."; exit 0; fi
+          uv build
+
+  specs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: pedronastasi/dev-standards
+          ref: ${{ inputs.standards-ref }}
+          path: .dev-standards
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 26 }
+      # Metadata rules and index freshness: docs/spec-metadata.md in dev-standards.
+      - name: Spec metadata and index
+        env:
+          SPECS: ${{ inputs.specs-dir }}
+          ADRS: ${{ inputs.adr-dir }}
+          TESTS: ${{ inputs.tests-dir }}
+          CITE: ${{ inputs.cite-pattern }}
+        run: |
+          if [ ! -f "$SPECS/000-constitution.md" ]; then
+            echo "No $SPECS/000-constitution.md; nothing to check."
+            exit 0
+          fi
+          node .dev-standards/plugins/sdlc/scripts/spec-index.mjs --check \
+            --specs "$SPECS" --adr "$ADRS" --tests "$TESTS" --cite "$CITE"
+
+  renovate-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # A bad Renovate config fails silently: the bot just stops opening PRs,
+      # which looks exactly like a repository with nothing to update.
+      - name: Validate Renovate config
+        run: |
+          if [ ! -f renovate.json ]; then echo "No renovate.json"; exit 0; fi
+          npx --yes --package renovate@45.55.0 renovate-config-validator
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0 }
+      # The gitleaks CLI rather than gitleaks-action: the action needs a paid
+      # licence on organisation repositories; the CLI does not.
+      - name: Install gitleaks
+        env:
+          VERSION: v8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          # Retried, because GitHub answers with an occasional 5xx. If every
+          # attempt fails, or the file is not the one expected, so does the job.
+          curl -sSfL --retry 5 --retry-delay 5 --retry-all-errors -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/${VERSION}/gitleaks_${VERSION#v}_linux_x64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          sudo mv "$RUNNER_TEMP/gitleaks" /usr/local/bin/
+      - name: Scan history for committed secrets
+        run: gitleaks git . --verbose --redact
+
+  semgrep:
+    if: inputs.semgrep
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The checkout belongs to another user than the container's; Semgrep
+      # lists the files to scan with git, which refuses such a directory.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # Rules only, no account and no upload: findings are in this log.
+      - name: Scan with Semgrep's open rules
+        env:
+          RULES: ${{ inputs.semgrep-rules }}
+        run: |
+          set -f
+          args=""
+          for rule in $RULES; do args="$args --config $rule"; done
+          semgrep scan --metrics off --error $args
+
+  codeql:
+    if: inputs.codeql
+    runs-on: ubuntu-latest
+    permissions: { security-events: write, contents: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with: { languages: python }
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4

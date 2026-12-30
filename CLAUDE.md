@@ -5,7 +5,7 @@
 The development standard shared by Pedro Nastasi's repositories, installed
 rather than copied (ADR-0001): the `sdlc` Claude Code plugin in
 `plugins/sdlc/`, reusable GitHub workflows in `.github/workflows/`
-(`node-ci.yml`, `release-please.yml`, `release-commit.yml`,
+(`node-ci.yml`, `python-ci.yml`, `release-please.yml`, `release-commit.yml`,
 `deepseek-review.yml`), and the Renovate
 preset in `default.json`. Other repositories consume it by pinned commit or
 through the plugin marketplace in `.claude-plugin/marketplace.json`. It has no
@@ -28,7 +28,11 @@ through the plugin marketplace in `.claude-plugin/marketplace.json`. It has no
   the files `/sdlc:adopt` fills in.
 - `plugins/sdlc/scripts/spec-index.mjs` generates and checks a repository's
   spec index, per `docs/spec-metadata.md`; it runs from the plugin cache and
-  from `node-ci.yml`.
+  from `node-ci.yml` and `python-ci.yml`.
+- Those two workflows share every job but `verify`: change one, change the
+  other. `.github/scripts/workflows.test.mjs` fails when they differ, or when a
+  workflow runs an action, container, npx package or download that is not
+  pinned.
 - `plugins/sdlc/scripts/screenshots.mjs` takes a pull request's before-and-after
   screenshots and publishes them on the repository's `pr-screenshots` branch,
   per `skills/screenshots/SKILL.md`. It runs from the plugin cache and gets
