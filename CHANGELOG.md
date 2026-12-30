@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.1 (2026-12-30)
+
+## What's Changed
+* refactor: split the reviewer into typed modules by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/65
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.12.0...v0.12.1
+
 ## 0.12.0 (2026-12-30)
 
 ## What's Changed
