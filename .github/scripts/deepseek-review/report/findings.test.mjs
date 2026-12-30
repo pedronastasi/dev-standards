@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BLOCKING, hasEvidence, isBlocking, parseReview, withoutCopies } from './findings.ts';
 import { earlierReview } from './replies.ts';
-import { SPEC, finding, sources, summaryOf } from './test-helpers.mjs';
+import { SPEC, finding, sources, summaryOf } from '../shared/test-helpers.mjs';
 
 test('isBlocking knows the blocking severities and nothing else', () => {
   for (const s of ['critical', 'high', 'blocking', 'blocker']) assert.ok(isBlocking(s));

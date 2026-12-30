@@ -2,7 +2,7 @@
 // answered or fixed is not raised again: specs/002-a-reply-starts-a-review.md.
 
 import { MARKER } from './summary.ts';
-import type { User, Comment, Reply, EarlierReview, PullRequest, Log } from './types.ts';
+import type { User, Comment, Reply, EarlierReview, PullRequest, Log } from '../shared/types.ts';
 
 type Written = Comment & { user: User; body: string };
 

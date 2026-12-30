@@ -1,10 +1,10 @@
 // What the review reads besides the diff.
 
 import { adrsOf, extractCitations, layoutFrom, resolveCitation } from './citations.ts';
-import { listRepoDir, readRepoFile } from './github.ts';
+import { listRepoDir, readRepoFile } from '../github/api.ts';
 import { hiddenPaths } from './private-paths.ts';
-import { LOCKFILE } from './text.ts';
-import type { Texts, ChangedFile, PullRequest } from './types.ts';
+import { LOCKFILE } from '../shared/text.ts';
+import type { Texts, ChangedFile, PullRequest } from '../shared/types.ts';
 
 /**
  * How much the review reads, in characters: the diff, each layer of

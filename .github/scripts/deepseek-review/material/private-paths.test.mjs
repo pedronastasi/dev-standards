@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { declaredPrivatePaths, isPrivate, parsePrivatePaths } from './private-paths.ts';
-import { parseRepositories } from './repositories.ts';
-import { PRIVATE } from './test-helpers.mjs';
+import { parseRepositories } from '../github/repositories.ts';
+import { PRIVATE } from '../shared/test-helpers.mjs';
 
 test('parsePrivatePaths reads lines or commas, skipping blanks and notes', () => {
   assert.deepEqual(PRIVATE, ['config/', 'evals/', 'docs/x.md', '**/*.secret.json']);

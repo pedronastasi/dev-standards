@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { review } from './review.ts';
+import { review } from '../review.ts';
 import { CHECK_NAME, MARKER, renderContext, renderInline, renderSummary } from './summary.ts';
-import { SPEC, finding, says } from './test-helpers.mjs';
+import { SPEC, finding, says } from '../shared/test-helpers.mjs';
 
 test('renderSummary says so in one line when nothing is found', () => {
   const body = renderSummary({ findings: [], verdict: 'Fine.', sha: 'abcdef0123', model: 'm' });

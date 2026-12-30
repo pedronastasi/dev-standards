@@ -2,10 +2,16 @@
 
 import { createSign } from 'node:crypto';
 import { ToolError, openRepository } from './archive.ts';
-import { all, encodePath, github, readRepoFile } from './github.ts';
-import { PRIVATE_PATHS_FILE, declaredPrivatePaths, isPrivate } from './private-paths.ts';
-import { squash } from './text.ts';
-import type { RepositoryRecord, Refused, Repository, App, OtherRepositories } from './types.ts';
+import { all, encodePath, github, readRepoFile } from './api.ts';
+import { PRIVATE_PATHS_FILE, declaredPrivatePaths, isPrivate } from '../material/private-paths.ts';
+import { squash } from '../shared/text.ts';
+import type {
+  RepositoryRecord,
+  Refused,
+  Repository,
+  App,
+  OtherRepositories,
+} from '../shared/types.ts';
 
 type Installation = { id: number; account?: { login: string } | null };
 

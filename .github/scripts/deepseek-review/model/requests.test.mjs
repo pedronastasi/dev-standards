@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_OUTPUT_TOKENS, ask } from './model.ts';
+import { MAX_OUTPUT_TOKENS, ask } from './requests.ts';
 
 test('ask reviews at the reasoning effort, and keeps it when it retries without JSON mode', async () => {
   const bodies = [];

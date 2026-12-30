@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BUDGETS, DIFF_CHARS, FILE_CHARS, gatherRepoContext } from './context.ts';
-import { MAX_OUTPUT_TOKENS } from './model.ts';
+import { MAX_OUTPUT_TOKENS } from '../model/requests.ts';
 import { withholdPrivate } from './private-paths.ts';
-import { systemPrompt } from './prompts.ts';
-import { earlierReview } from './replies.ts';
-import { review } from './review.ts';
-import { CLAUDE_MD, says } from './test-helpers.mjs';
+import { systemPrompt } from '../model/prompts.ts';
+import { earlierReview } from '../report/replies.ts';
+import { review } from '../review.ts';
+import { CLAUDE_MD, says } from '../shared/test-helpers.mjs';
 
 /** Runs fn with fetch answering GitHub's contents API from an invented repository. */
 async function withRepo(contents, fn) {

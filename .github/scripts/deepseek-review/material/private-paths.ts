@@ -1,6 +1,6 @@
 // What a repository keeps private, and so never reaches the model (C4).
 
-import type { ChangedFile } from './types.ts';
+import type { ChangedFile } from '../shared/types.ts';
 
 /**
  * The caller's private paths, one per line or comma-separated: a folder

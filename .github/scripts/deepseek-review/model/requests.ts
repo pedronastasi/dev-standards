@@ -8,7 +8,7 @@ import type {
   ModelRequest,
   ModelMessage,
   ModelAnswer,
-} from './types.ts';
+} from '../shared/types.ts';
 
 /** What exploring gives: a review, or why there is none. */
 type Explored = { review?: Review; stopped?: string };

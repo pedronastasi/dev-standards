@@ -1,7 +1,7 @@
 // What the model is told, and how the material is laid out for it.
 
-import { thousands } from './text.ts';
-import type { Reply, Offered, ToolLimits, ToolResult } from './types.ts';
+import { thousands } from '../shared/text.ts';
+import type { Reply, Offered, ToolLimits, ToolResult } from '../shared/types.ts';
 
 export function systemPrompt(maxFindings: number) {
   return `You are a rigorous senior code reviewer. Review one pull request and

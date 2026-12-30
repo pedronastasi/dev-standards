@@ -1,6 +1,6 @@
 // The changed files: their patches, what the model saw of them, and their lines.
 
-import type { Texts, ChangedFile, LineRange } from './types.ts';
+import type { Texts, ChangedFile, LineRange } from '../shared/types.ts';
 
 /** A patch as the new file's text around the change: no hunk headers, no +/- markers. */
 export function patchText(patch: string | undefined) {

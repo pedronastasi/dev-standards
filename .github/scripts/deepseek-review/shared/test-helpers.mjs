@@ -2,12 +2,12 @@
 
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
-import { openRepository } from './archive.ts';
-import { patchText } from './diff.ts';
-import { parsePrivatePaths } from './private-paths.ts';
-import { findRepositories } from './repositories.ts';
-import { renderSummary } from './summary.ts';
-import { createTools } from './tools.ts';
+import { openRepository } from '../github/archive.ts';
+import { patchText } from '../material/diff.ts';
+import { parsePrivatePaths } from '../material/private-paths.ts';
+import { findRepositories } from '../github/repositories.ts';
+import { renderSummary } from '../report/summary.ts';
+import { createTools } from '../model/tools.ts';
 
 export const finding = (severity, problem, extra = {}) => ({
   severity,

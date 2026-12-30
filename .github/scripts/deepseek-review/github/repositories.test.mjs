@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, verify } from 'node:crypto';
 import { test } from 'node:test';
-import { repositoriesText, toolsPrompt } from './prompts.ts';
+import { repositoriesText, toolsPrompt } from '../model/prompts.ts';
 import { findRepositories } from './repositories.ts';
-import { review } from './review.ts';
-import { renderContext } from './summary.ts';
-import { TOOL_LIMITS, createTools } from './tools.ts';
+import { review } from '../review.ts';
+import { renderContext } from '../report/summary.ts';
+import { TOOL_LIMITS, createTools } from '../model/tools.ts';
 import {
   CONTRACT,
   DECLARES,
@@ -20,7 +20,7 @@ import {
   says,
   toolsWith,
   withWorld,
-} from './test-helpers.mjs';
+} from '../shared/test-helpers.mjs';
 
 const PUBLIC_CALLER = { full_name: OWN, private: false, visibility: 'public' };
 

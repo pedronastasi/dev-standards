@@ -9,19 +9,19 @@
 // docs/adr/0008. No dependencies: Node runs TypeScript as it is, and its fetch
 // talks to GitHub and to the model.
 
-import { openRepository } from './archive.ts';
-import { DIFF_CHARS, gatherRepoContext } from './context.ts';
-import { evidenceSources, hunkRanges, joinPatches, onChangedLine } from './diff.ts';
-import { all, github, readRepoFile } from './github.ts';
-import { CONTEXT_CHARS, EXPLORE_MS, PROMPT_ROOM } from './model.ts';
+import { openRepository } from './github/archive.ts';
+import { DIFF_CHARS, gatherRepoContext } from './material/context.ts';
+import { evidenceSources, hunkRanges, joinPatches, onChangedLine } from './material/diff.ts';
+import { all, github, readRepoFile } from './github/api.ts';
+import { CONTEXT_CHARS, EXPLORE_MS, PROMPT_ROOM } from './model/requests.ts';
 import {
   PRIVATE_PATHS_FILE,
   declaredPrivatePaths,
   hiddenPaths,
   parsePrivatePaths,
   withholdPrivate,
-} from './private-paths.ts';
-import { repositoriesText, systemPrompt, userPrompt } from './prompts.ts';
+} from './material/private-paths.ts';
+import { repositoriesText, systemPrompt, userPrompt } from './model/prompts.ts';
 import {
   REPLY_EVENTS,
   collectReplies,
@@ -30,11 +30,11 @@ import {
   markSeen,
   whyNoReview,
   whyNothingToAnswer,
-} from './replies.ts';
-import { findRepositories, parseRepositories } from './repositories.ts';
+} from './report/replies.ts';
+import { findRepositories, parseRepositories } from './github/repositories.ts';
 import { review } from './review.ts';
-import { CHECK_NAME, MARKER, renderInline, renderSummary, summaryLine } from './summary.ts';
-import { TOOL_LIMITS, createTools, maxToolCalls } from './tools.ts';
+import { CHECK_NAME, MARKER, renderInline, renderSummary, summaryLine } from './report/summary.ts';
+import { TOOL_LIMITS, createTools, maxToolCalls } from './model/tools.ts';
 import type {
   ChangedFile,
   Comment,
@@ -43,7 +43,7 @@ import type {
   OtherRepositories,
   Tools,
   ModelRequest,
-} from './types.ts';
+} from './shared/types.ts';
 
 /** How far apart the runner's clock and GitHub's may be. */
 const CLOCK_MS = 5_000;

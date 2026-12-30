@@ -1,6 +1,6 @@
 // What the reviewer writes on the pull request.
 
-import type { Finding, Review, ReadContext } from './types.ts';
+import type { Finding, Review, ReadContext } from '../shared/types.ts';
 
 export const MARKER = '<!-- deepseek-review -->';
 

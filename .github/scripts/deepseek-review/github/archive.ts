@@ -1,10 +1,10 @@
 // A repository's files at one commit, held in memory. It knows nothing of a pull
-// request or of the model's API, and neither do repositories.ts and tools.ts, so
+// request or of the model's API, and neither do repositories.ts and model/tools.ts, so
 // another agent can use the three.
 
 import { gunzipSync } from 'node:zlib';
-import { apiHeaders, apiUrl } from './github.ts';
-import type { Files, Repository } from './types.ts';
+import { apiHeaders, apiUrl } from './api.ts';
+import type { Files, Repository } from '../shared/types.ts';
 
 /** An error whose message is ours, so it is safe to show the model. */
 export class ToolError extends Error {}

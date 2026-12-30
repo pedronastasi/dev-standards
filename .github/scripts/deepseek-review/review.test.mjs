@@ -2,12 +2,21 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseReview } from './findings.ts';
-import { MAX_OUTPUT_TOKENS } from './model.ts';
+import { parseReview } from './report/findings.ts';
+import { MAX_OUTPUT_TOKENS } from './model/requests.ts';
 import { askForReview, review } from './review.ts';
-import { renderContext } from './summary.ts';
-import { createTools } from './tools.ts';
-import { OWN, SHOP, archive, asks, json, openOwn, says, withWorld } from './test-helpers.mjs';
+import { renderContext } from './report/summary.ts';
+import { createTools } from './model/tools.ts';
+import {
+  OWN,
+  SHOP,
+  archive,
+  asks,
+  json,
+  openOwn,
+  says,
+  withWorld,
+} from './shared/test-helpers.mjs';
 
 /** Runs a review against a model giving these choices in turn: what it sent, logged and got. */
 async function reviewWith(choices, reasoningEffort = 'high') {

@@ -38,11 +38,14 @@ type check of the reviewer, which is TypeScript that Node runs as it is.
   screenshots and publishes them on the repository's `pr-screenshots` branch,
   per `skills/screenshots/SKILL.md`. It runs from the plugin cache and gets
   Playwright through `npx`.
-- `.github/scripts/deepseek-review/` is the reviewer, one file per concern, with
-  `main.ts` run by `deepseek-review.yml`. The workflow checks it out at its own
-  commit, so a caller's pin covers the code it runs (ADR-0008). `archive.ts`,
-  `repositories.ts` and `tools.ts` know nothing of a pull request, so another
-  agent can use them.
+- `.github/scripts/deepseek-review/` is the reviewer. `deepseek-review.yml` checks
+  it out at its own commit, so a caller's pin covers the code it runs (ADR-0008),
+  and runs `main.ts`; `review.ts` makes one review. `material/` gathers what the
+  model reads and withholds what is private, `model/` holds the prompts, the
+  tools and the requests, `report/` checks the answer and writes it on the pull
+  request, `github/` talks to GitHub, and `shared/` holds the types and what
+  several folders use. `github/archive.ts`, `github/repositories.ts` and
+  `model/tools.ts` know nothing of a pull request, so another agent can use them.
 - `.github/workflows/ci.yml`, `deepseek.yml` and `release.yml` are this
   repository's own workflows; the others are reusable ones for callers.
 

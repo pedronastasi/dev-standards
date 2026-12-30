@@ -1,8 +1,8 @@
 // Which specs and ADRs a text cites, and where a repository keeps them.
 
-import { listRepoDir } from './github.ts';
-import { escapeRegExp } from './text.ts';
-import type { Layout } from './types.ts';
+import { listRepoDir } from '../github/api.ts';
+import { escapeRegExp } from '../shared/text.ts';
+import type { Layout } from '../shared/types.ts';
 
 /** Where specs, ADRs and constitutions live when CLAUDE.md does not say. */
 export const DEFAULT_LAYOUT: Layout = {

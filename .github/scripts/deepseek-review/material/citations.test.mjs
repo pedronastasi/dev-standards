@@ -7,7 +7,7 @@ import {
   layoutFrom,
   resolveCitation,
 } from './citations.ts';
-import { CLAUDE_MD } from './test-helpers.mjs';
+import { CLAUDE_MD } from '../shared/test-helpers.mjs';
 
 test('extractCitations collects spec and ADR paths, capped and deduplicated', () => {
   const text =

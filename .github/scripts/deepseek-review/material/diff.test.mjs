@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { evidenceSources, hunkRanges, joinPatches, onChangedLine, patchText } from './diff.ts';
-import { hasEvidence } from './findings.ts';
+import { hasEvidence } from '../report/findings.ts';
 import { withholdPrivate } from './private-paths.ts';
-import { review } from './review.ts';
-import { PRIVATE, SPEC, says, sources } from './test-helpers.mjs';
+import { review } from '../review.ts';
+import { PRIVATE, SPEC, says, sources } from '../shared/test-helpers.mjs';
 
 test('joinPatches cuts a large diff and says so', () => {
   const files = [{ filename: 'a.ts', patch: '@@ x' }, { filename: 'b.png' }];

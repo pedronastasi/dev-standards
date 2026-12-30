@@ -1,8 +1,8 @@
 // The three read-only tools the model may call: specs/001-the-reviewer-explores-code.md.
 
-import { ToolError, isPlainPath } from './archive.ts';
-import { sameName } from './repositories.ts';
-import { LOCKFILE } from './text.ts';
+import { ToolError, isPlainPath } from '../github/archive.ts';
+import { sameName } from '../github/repositories.ts';
+import { LOCKFILE } from '../shared/text.ts';
 import type {
   Texts,
   Files,
@@ -11,7 +11,7 @@ import type {
   ToolLimits,
   ToolResult,
   Tools,
-} from './types.ts';
+} from '../shared/types.ts';
 
 type Argument = Record<string, unknown>;
 

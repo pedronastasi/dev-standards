@@ -12,9 +12,9 @@ import {
   whyNoReview,
   whyNothingToAnswer,
 } from './replies.ts';
-import { review } from './review.ts';
+import { review } from '../review.ts';
 import { MARKER } from './summary.ts';
-import { finding, summaryOf } from './test-helpers.mjs';
+import { finding, summaryOf } from '../shared/test-helpers.mjs';
 
 test('findPrevious takes the last bot comment with the marker, not a person quoting it', () => {
   const comments = [
@@ -196,8 +196,8 @@ test('a comment left out for size gets no 👀 (specs/002 V7)', async () => {
 test('the callers listen to replies, and only a push cancels a review (specs/002 V6)', async () => {
   const { readFileSync } = await import('node:fs');
   for (const path of [
-    '../../workflows/deepseek.yml',
-    '../../../plugins/sdlc/skills/adopt/templates/workflows/deepseek.yml',
+    '../../../workflows/deepseek.yml',
+    '../../../../plugins/sdlc/skills/adopt/templates/workflows/deepseek.yml',
   ]) {
     const caller = readFileSync(new URL(path, import.meta.url), 'utf8');
     for (const event of ['issue_comment', 'pull_request_review_comment'])

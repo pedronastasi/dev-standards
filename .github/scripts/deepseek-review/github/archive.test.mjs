@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readTar } from './archive.ts';
-import { tarEntry } from './test-helpers.mjs';
+import { tarEntry } from '../shared/test-helpers.mjs';
 
 test('readTar reads a long path from its pax header (specs/001 V8)', () => {
   const long = `wrap/${'folder/'.repeat(20)}é.ts`;

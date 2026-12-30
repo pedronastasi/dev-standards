@@ -1,9 +1,9 @@
 // One review: explored with tools when there are any, asked for again when needed.
 
-import { parseReview, withoutCopies } from './findings.ts';
-import { REVIEW_MS, ask, explore } from './model.ts';
-import { EXPLORED_PROMPT, exploredText, repositoriesText, toolsPrompt } from './prompts.ts';
-import type { Review, ParseReview, Texts, Log, Tools, ModelRequest } from './types.ts';
+import { parseReview, withoutCopies } from './report/findings.ts';
+import { REVIEW_MS, ask, explore } from './model/requests.ts';
+import { EXPLORED_PROMPT, exploredText, repositoriesText, toolsPrompt } from './model/prompts.ts';
+import type { Review, ParseReview, Texts, Log, Tools, ModelRequest } from './shared/types.ts';
 
 /**
  * Asks for a review and parses it, once more when the answer cannot be used.

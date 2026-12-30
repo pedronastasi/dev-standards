@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { systemPrompt, userPrompt } from './prompts.ts';
-import { review } from './review.ts';
+import { review } from '../review.ts';
 
 test('the model is told when only the replies are new (specs/002 V5)', () => {
   const input = {

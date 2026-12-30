@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hiddenPaths, withholdPrivate } from './private-paths.ts';
+import { hiddenPaths, withholdPrivate } from '../material/private-paths.ts';
 import { createTools, maxToolCalls } from './tools.ts';
 import {
   DECLARES,
@@ -13,7 +13,7 @@ import {
   tarEntry,
   toolsWith,
   withWorld,
-} from './test-helpers.mjs';
+} from '../shared/test-helpers.mjs';
 
 /** What each tool answers about a private path, in one repository. */
 async function askAbout(tools, repository, folder, file, query) {

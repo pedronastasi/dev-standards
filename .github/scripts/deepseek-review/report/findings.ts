@@ -2,8 +2,8 @@
 // is found, word for word, in a file the model was given. One resting on what the
 // model recalls of a library or a vendor's API is downgraded to non-blocking.
 
-import { squash } from './text.ts';
-import type { Review, Texts } from './types.ts';
+import { squash } from '../shared/text.ts';
+import type { Review, Texts } from '../shared/types.ts';
 
 /** A finding as the model wrote it, so any part may be missing or wrong. */
 type RawFinding = {
