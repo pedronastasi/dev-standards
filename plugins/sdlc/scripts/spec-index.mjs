@@ -133,7 +133,9 @@ export function loadRepository(options) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       // Fixtures may mention a spec without testing it, so they are not evidence.
       if (['node_modules', 'fixtures', '__fixtures__'].includes(entry.name)) continue;
-      if (entry.name.startsWith('.')) continue;
+      // `.github` holds the workflows' own tests; any other dot directory is
+      // tooling (`.git`, `.venv`, a worktree) whose copies are not evidence.
+      if (entry.name.startsWith('.') && entry.name !== '.github') continue;
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
       else if (TEST_EXTENSIONS.test(entry.name)) {

@@ -205,8 +205,9 @@ the syntax below, or only a comment line such as `# nothing private` when it has
 none. Without that file it is not read, and the summary says so.
 
 Public repositories need nothing else. Private ones need a GitHub App on the
-owner's account whose only permission is **Contents: read-only**, given the
-repositories that may be read; its ID and private key go in two secrets:
+owner's account with **Contents: read-only** and, for the linked pull requests of
+private repositories, **Pull requests: read-only** as well, given the repositories
+that may be read; its ID and private key go in two secrets:
 
 ```yaml
 jobs:
@@ -219,8 +220,8 @@ jobs:
 ```
 
 `read-repositories` narrows this to a list of `owner/name`, one per line, or
-turns it off with `none`. A public repository reads only public ones and never
-uses the App.
+turns it off with `none`, for the code tools and for linked pull requests
+alike. A public repository reads only public ones and never uses the App.
 
 **Reading linked issues.** With `read-issues: true`, the model also gets the
 issues of the same repository that the pull request's title or description
@@ -234,6 +235,21 @@ read, cut or left out. The limits are in
 On or off, the caller has to grant `issues: read`, as the example below does.
 **A caller whose pin is from before `read-issues` adds it in the pull request
 that moves the pin**: without it GitHub does not start the review.
+
+**Reading linked pull requests.** With `read-pull-requests: true`, the model
+also gets the pull requests that the pull request's title, description, comments
+and reviews link — `#12`, `owner/name#12` or a URL — in this repository or in
+another of the same owner. It is off by default, for the same reason as
+`read-issues`: a pull request's text is outside `private-paths`.
+`read-repositories` narrows which other repositories may be read. Another
+repository's pull request is read only when its `.github/deepseek-private-paths`
+declares its private paths, it is at least as visible as this one, and, if
+private, the App above has **Pull requests: read-only** beside **Contents:
+read-only**. No extra permission is needed: the job already has
+`pull-requests: write`. In a public repository only pull requests that its
+owner, a member or a collaborator wrote are read. The summary names the ones
+read, cut or left out. The limits are in
+[spec 004](specs/004-the-reviewer-reads-linked-pull-requests.md).
 
 **Private paths.** Content that must never reach the model, such as a tenant's
 config, is listed in the caller's `private-paths` input, one path per line:

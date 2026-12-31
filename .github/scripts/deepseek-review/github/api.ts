@@ -15,7 +15,13 @@ export async function github<T = unknown>(
     method = 'GET',
     body,
     token,
-  }: { method?: string; body?: object; token?: string | undefined } = {},
+    signal,
+  }: {
+    method?: string;
+    body?: object;
+    token?: string | undefined;
+    signal?: AbortSignal | undefined;
+  } = {},
 ): Promise<T> {
   const res = await fetch(apiUrl(path), {
     method,
@@ -24,6 +30,7 @@ export async function github<T = unknown>(
       ...(body ? { 'Content-Type': 'application/json' } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
+    ...(signal ? { signal } : {}),
   });
   if (!res.ok) throw new Error(`GitHub ${method} ${path}: ${res.status} ${await res.text()}`);
   return (await res.json()) as T;
@@ -32,12 +39,12 @@ export async function github<T = unknown>(
 /** Every page of a list; `key` names it when GitHub wraps the list in an object. */
 export async function all<T>(
   path: string,
-  { token, key }: { token?: string; key?: string } = {},
+  { token, key, signal }: { token?: string; key?: string; signal?: AbortSignal | undefined } = {},
 ): Promise<T[]> {
   const items: T[] = [];
   for (let page = 1; page <= 30; page++) {
     const url = `${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`;
-    const data = await github<T[] | Record<string, T[]>>(url, { token });
+    const data = await github<T[] | Record<string, T[]>>(url, { token, signal });
     const batch = (key ? (data as Record<string, T[]>)[key] : data) as T[];
     items.push(...batch);
     if (batch.length < 100) break;
@@ -49,17 +56,34 @@ export async function all<T>(
 export const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
 
 /** One repository file at a ref, as text; '' when it does not exist. */
-export async function readRepoFile(repo: string, path: string, ref: string, token?: string) {
+export async function readRepoFile(
+  repo: string,
+  path: string,
+  ref: string,
+  {
+    token,
+    signal,
+    redirect,
+  }: {
+    token?: string | undefined;
+    signal?: AbortSignal | undefined;
+    redirect?: 'follow' | 'manual' | 'error' | undefined;
+  } = {},
+) {
+  const options = {
+    ...(signal ? { signal } : {}),
+    ...(redirect ? { redirect } : {}),
+  };
   const res = await fetch(
     apiUrl(`/repos/${repo}/contents/${encodePath(path)}?ref=${encodeURIComponent(ref)}`),
-    { headers: apiHeaders(token) },
+    { headers: apiHeaders(token), ...options },
   );
   if (res.status === 404) return '';
   if (!res.ok) throw new Error(`GitHub GET contents/${path}: ${res.status}`);
   const data = (await res.json()) as { type?: string; content?: string; download_url: string };
   if (Array.isArray(data) || data.type !== 'file') return '';
   if (data.content) return Buffer.from(data.content, 'base64').toString('utf8');
-  const dl = await fetch(data.download_url);
+  const dl = await fetch(data.download_url, options);
   return dl.ok ? dl.text() : '';
 }
 

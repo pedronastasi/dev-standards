@@ -22,7 +22,14 @@ import {
   withholdPrivate,
 } from './material/private-paths.ts';
 import { issueLabel, readLinkedIssues } from './material/issues.ts';
-import { ISSUES_PROMPT, repositoriesText, systemPrompt, userPrompt } from './model/prompts.ts';
+import { historyTexts, readLinkedPullRequests } from './material/pulls.ts';
+import {
+  ISSUES_PROMPT,
+  PULL_REQUESTS_PROMPT,
+  repositoriesText,
+  systemPrompt,
+  userPrompt,
+} from './model/prompts.ts';
 import {
   REPLY_EVENTS,
   collectReplies,
@@ -81,16 +88,11 @@ async function main() {
   // thinks is left for the next review. The seconds allow for GitHub's clock.
   const readAt = new Date(Date.now() - CLOCK_MS).toISOString();
   const issueComments = await all<Comment>(`${repo}/issues/${n}/comments`);
+  const lineComments = await all<Comment>(`${repo}/pulls/${n}/comments`);
+  const reviews = await all<Comment>(`${repo}/pulls/${n}/reviews`);
   const previous = findPrevious(issueComments);
   const earlier = earlierReview(previous);
-  const replies = collectReplies(
-    [
-      ...issueComments,
-      ...(await all<Comment>(`${repo}/pulls/${n}/comments`)),
-      ...(await all<Comment>(`${repo}/pulls/${n}/reviews`)),
-    ],
-    earlier?.since,
-  );
+  const replies = collectReplies([...issueComments, ...lineComments, ...reviews], earlier?.since);
   const settled = whyNothingToAnswer({ event, headSha, earlier, replies });
   if (settled) {
     console.log(`No review: ${settled}.`);
@@ -119,6 +121,10 @@ async function main() {
     ...(await gatherRepoContext(repository, headSha, pr, { files, privatePaths })),
     withheld: files.filter(f => f.private).map(f => f.filename),
   };
+  const app =
+    env.APP_ID && env.APP_PRIVATE_KEY
+      ? { id: env.APP_ID.trim(), privateKey: env.APP_PRIVATE_KEY }
+      : undefined;
   // Off unless the caller turned it on: nothing can tell whether an issue holds
   // private data.
   const issues =
@@ -127,12 +133,32 @@ async function main() {
       : undefined;
   const linked = issues?.read ?? [];
   if (issues) console.log(`Linked issues: ${linked.length} read, ${issues.left.length} left out.`);
+  // Off unless the caller turned it on, for the same reason: a pull request's
+  // text is outside `private-paths`. `read-repositories` narrows the other
+  // repositories it may read, as it does for the code tools.
+  const { off, only } = parseRepositories(env.READ_REPOSITORIES);
+  const pulls =
+    env.READ_PULL_REQUESTS === 'true'
+      ? await readLinkedPullRequests({
+          repository,
+          texts: historyTexts(pr, [...issueComments, ...lineComments, ...reviews]),
+          caller: pr.base?.repo,
+          app,
+          repositories: { off, only },
+        })
+      : undefined;
+  const related = pulls?.read ?? [];
+  if (pulls)
+    console.log(`Linked pull requests: ${related.length} read, ${pulls.left.length} left out.`);
   const request: ModelRequest = {
     baseUrl: env.BASE_URL || 'https://api.deepseek.com',
     apiKey,
     model,
     reasoningEffort,
-    system: systemPrompt(maxFindings) + (linked.length ? ISSUES_PROMPT : ''),
+    system:
+      systemPrompt(maxFindings) +
+      (linked.length ? ISSUES_PROMPT : '') +
+      (related.length ? PULL_REQUESTS_PROMPT : ''),
     user: userPrompt({
       title: pr.title,
       body: pr.body,
@@ -143,10 +169,12 @@ async function main() {
       sameCommit: REPLY_EVENTS.has(event) && !!earlier?.sha && headSha.startsWith(earlier.sha),
       replies,
       issues: linked,
+      pulls: related,
     }),
   };
   const sources = evidenceSources(context.sources, files, maxDiffChars);
   for (const i of linked) sources.set(issueLabel(i.number), `${i.title}\n${i.text}`);
+  for (const p of related) sources.set(p.source, `${p.title}\n${p.text}`);
   const calls = maxToolCalls(env.MAX_TOOL_CALLS);
   let tools: Tools | undefined;
   let others: OtherRepositories | undefined;
@@ -159,14 +187,9 @@ async function main() {
       own: true,
       signal,
     });
-    const app =
-      env.APP_ID && env.APP_PRIVATE_KEY
-        ? { id: env.APP_ID.trim(), privateKey: env.APP_PRIVATE_KEY }
-        : undefined;
     // The owner is the one of the repository the event is about, from GitHub's
     // record of it: nothing the pull request says can change it.
     const caller = { ...pr.base?.repo, full_name: repository };
-    const { off, only } = parseRepositories(env.READ_REPOSITORIES);
     if (!off) others = await findRepositories({ caller, only, app, signal });
     const sent = request.system + request.user + repositoriesText(others?.available ?? []);
     const room = CONTEXT_CHARS - sent.length - PROMPT_ROOM;
@@ -193,6 +216,7 @@ async function main() {
     refused: others?.refused,
     note: others?.note,
     issues,
+    pulls,
   };
   const summary = renderSummary({
     findings,
