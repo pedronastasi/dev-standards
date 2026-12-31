@@ -68,6 +68,7 @@ test('the prompt names every design principle (specs/005 V1)', () => {
     'KISS',
     'Clean code',
     'SOLID',
+    'Object-oriented first',
     'Separation of concerns',
     'Least surprise',
     'Scalability',
@@ -95,4 +96,12 @@ test('with tools, the model searches for copies and for uses (specs/005 V4)', ()
   const prompt = toolsPrompt('acme/shop', false, limits);
   assert.match(prompt, /search for one that already does the same/);
   assert.match(prompt, /call code unused, search for its uses/);
+});
+
+test('classes are preferred, without blocking or converting old code (specs/005 V5)', () => {
+  const prompt = systemPrompt(8);
+  assert.match(prompt, /in new modules, prefer it to functional programming/);
+  assert.match(prompt, /A pure transformation stays a function/);
+  assert.match(prompt, /where a class would\s+fit is "medium" at most/);
+  assert.match(prompt, /do not ask\s+for its conversion to classes/);
 });

@@ -287,7 +287,8 @@ from bots and forks.
 
 **Design breaches block too.** The review holds the code a change adds to DRY,
 YAGNI, KISS, clean code, SOLID, separation of concerns, least surprise,
-scalability and consistency. Repeated logic, code nothing uses, mixed
+scalability and consistency, and prefers classes to functional style in new modules
+(advice, not a block). Repeated logic, code nothing uses, mixed
 responsibilities, needless complexity and work that cannot scale are `high`; other
 breaches are `medium` or `low`. Old code the change does not touch is left alone,
 and the repository's own rules, specs and ADRs win. The rules are in

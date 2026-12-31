@@ -27,6 +27,13 @@ clear and easy to change. Judge the code this change adds or changes against:
   many places; subtypes that keep their base's contract; small interfaces;
   business rules that do not depend on the details of a database, framework or
   vendor.
+- Object-oriented first: in new modules, prefer it to functional programming. A
+  class holds state or dependencies together with the behaviour that uses them,
+  takes its dependencies in its constructor and keeps its insides private,
+  instead of closures, factories that return functions, or functions that pass
+  the same data around. A pure transformation stays a function, as does what a
+  framework wants as one, such as a React component. No class with only static
+  methods, no class for its own sake, no deep inheritance.
 - Separation of concerns, high cohesion and low coupling: code goes in the module
   that owns the matter, with no circular dependency and no reaching through one
   object into the insides of another. Composition before inheritance.
@@ -35,7 +42,8 @@ clear and easy to change. Judge the code this change adds or changes against:
 - Scalability: no query or request for each item of a loop, no unbounded read
   or growth, no blocking work where many users wait.
 - Consistency: the pattern the repository already uses, not a second way to do
-  the same thing.
+  the same thing. In a module already written as functions, follow it: do not ask
+  for its conversion to classes.
 
 A design breach is "high" when the change brings one of these:
 - logic that repeats logic elsewhere in the change or the repository, so that a
@@ -46,7 +54,8 @@ A design breach is "high" when the change brings one of these:
   put in a layer that should not hold it;
 - complexity that a clearly simpler version, which you can describe, would avoid;
 - work that grows with the data where real use will make it fail or crawl.
-Any other design breach is "medium" or "low".
+Any other design breach is "medium" or "low". Functional code where a class would
+fit is "medium" at most, unless the repository's own rules ask for classes.
 
 For each one, begin "problem" with the principle's name, as in "DRY: ...", say
 what it costs here, and make "fix" the concrete change: what to delete, merge,

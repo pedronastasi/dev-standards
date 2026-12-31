@@ -23,13 +23,29 @@ not stop.
 
 ## The principles
 
-DRY, YAGNI, KISS, clean code, SOLID, separation of concerns with high cohesion
+DRY, YAGNI, KISS, clean code, SOLID, object-oriented first, separation of concerns with high cohesion
 and low coupling, least surprise, scalability, and consistency with the patterns
 the repository already has. The prompt says what each means in practice, in
 `.github/scripts/deepseek-review/model/prompts.ts`.
 
 They apply in every repository that calls the reviewer. There is no input to turn
 them off. A repository's own rules, specs and ADRs win over them.
+
+## Classes before functional style
+
+New modules favour object-oriented programming over functional programming. A
+class holds state or dependencies with the behaviour that uses them, and takes
+its dependencies in its constructor. Closures, factories that return functions,
+and functions that pass the same data around are what it replaces.
+
+A pure transformation stays a function, and so does what a framework wants as
+one. A class with only static methods, or made for its own sake, is a breach of
+KISS. A module already written as functions is followed, not converted: a change
+would otherwise pay for a rewrite.
+
+Functional code where a class would fit is `medium` at most, so it does not
+block: it is a preference between two designs that both work. A repository that
+wants it to block says so in its own rules.
 
 ## What blocks
 
@@ -71,6 +87,8 @@ The tests in `.github/scripts/deepseek-review/` prove:
 - **V3.** The prompt leaves out old code, and lets the repository's rules win.
 - **V4.** With tools, the model is told to search for an existing copy of what the
   change adds, and for the uses of code before it calls it unused.
+- **V5.** The prompt prefers classes in new modules, does not let that block, and
+  leaves functional modules as they are.
 
 **What this does not prove.** The tests read the prompt, not the model's
 judgement. Whether it finds the real breaches, and blocks on few false ones, shows
