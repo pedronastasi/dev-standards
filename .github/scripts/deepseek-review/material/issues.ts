@@ -83,15 +83,17 @@ export async function readLinkedIssues({
   repository,
   pr,
   caller,
+  timeoutMs = ISSUES_MS,
 }: {
   repository: string;
   pr: Pick<PullRequest, 'title' | 'body'>;
   /** GitHub's own record of the repository. */
   caller: Partial<RepositoryRecord> | undefined;
+  timeoutMs?: number;
 }): Promise<IssuesRead> {
   const numbers = linkedNumbers(`${pr.title}\n${pr.body ?? ''}`, repository);
   const asked = numbers.slice(0, MAX_LOOKUPS);
-  const signal = AbortSignal.timeout(ISSUES_MS);
+  const signal = AbortSignal.timeout(timeoutMs);
   const answers = await Promise.all(asked.map(n => readIssue(repository, n, signal)));
   const open = (visibilityOf(caller) ?? 'public') === 'public';
 

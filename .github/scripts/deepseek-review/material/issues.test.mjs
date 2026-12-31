@@ -15,17 +15,18 @@ const issue = (extra = {}) => ({
 });
 
 /** Reads what `body` links; `issues` maps a number to its record, or to a function answering. */
-async function readFrom(issues, body, caller = PRIVATE_CALLER) {
+async function readFrom(issues, body, caller = PRIVATE_CALLER, timeoutMs = undefined) {
   const requests = [];
   const original = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     requests.push({ path: new URL(url).pathname, method: init.method, redirect: init.redirect });
     const found = issues[url.split('/').at(-1)];
-    if (typeof found === 'function') return found();
+    if (typeof found === 'function') return found(init);
     return found ? json(found) : new Response('an invented private error', { status: 404 });
   };
   try {
-    const result = await readLinkedIssues({ repository: OWN, pr: { title: 'T', body }, caller });
+    const pr = { title: 'T', body };
+    const result = await readLinkedIssues({ repository: OWN, pr, caller, timeoutMs });
     return { ...result, requests, summary: renderContext({ issues: result }) };
   } finally {
     globalThis.fetch = original;
@@ -113,6 +114,25 @@ test('GitHub is asked about 20 numbers, and the rest are counted (specs/003 V3)'
   const { requests, summary } = await readFrom({}, body);
   assert.equal(requests.length, 20);
   assert.match(summary, /`#20` \(not found\)\. Linked numbers not looked up: 4980 more\.$/);
+});
+
+test('an issue that has not come when the time is up is left out (specs/003 V3)', async () => {
+  const hangs = ({ signal }) =>
+    new Promise((_resolve, reject) => {
+      const late = setTimeout(() => reject(new Error('the time limit did not hold')), 10_000);
+      signal.addEventListener('abort', () => {
+        clearTimeout(late);
+        reject(signal.reason);
+      });
+    });
+  const started = Date.now();
+  const { read, summary } = await readFrom({ 1: hangs, 2: issue() }, '#1 #2', PRIVATE_CALLER, 50);
+  assert.ok(Date.now() - started < 5_000);
+  assert.deepEqual(
+    read.map(i => i.number),
+    [2],
+  );
+  assert.match(summary, /Linked issues not read: `#1` \(GitHub did not give it\)\./);
 });
 
 test('each request is a GET, and a moved issue is not followed (specs/003 V5)', async () => {
