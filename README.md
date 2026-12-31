@@ -97,8 +97,10 @@ branch such as `@main` can be moved to different code, which then runs with
 the workflow's secrets; a pinned commit changes only through a Renovate pull
 request someone merges. That includes the `uses:` lines calling this
 repository's workflows, so a change here reaches a repository when its pin
-moves, not on the next run. A caller that passes `standards-ref` moves it
-in the same pull request, by hand if Renovate did not.
+moves, not on the next run. A caller that passes `standards-ref` gives
+it the same commit and the same comment (`standards-ref: <sha> # v0.12.1`), and
+Renovate moves both in one pull request. Without the comment it moves only the
+`uses:` line, and `standards-ref` is moved by hand.
 
 `main` changes only through a pull request with one approval; admins can bypass
 that, from a pull request only

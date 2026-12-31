@@ -101,3 +101,18 @@ test('the DeepSeek workflow stops when GitHub gives no commit to run', () => {
   assert.equal(status('', sha), 1);
   assert.equal(status('owner/name', 'main'), 1);
 });
+
+test('the Renovate preset reads a standards-ref with its version', () => {
+  const preset = JSON.parse(readFileSync(new URL('../../default.json', import.meta.url), 'utf8'));
+  const [manager] = preset.customManagers;
+  const read = line => new RegExp(manager.matchStrings[0]).exec(line)?.groups;
+  const sha = 'a'.repeat(40);
+
+  assert.deepEqual(
+    { ...read(`      standards-ref: ${sha} # v0.12.1`) },
+    { currentDigest: sha, currentValue: 'v0.12.1' },
+  );
+  // Without a release there is nothing to compare, so Renovate leaves it alone.
+  assert.equal(read(`      standards-ref: ${sha}`), undefined);
+  assert.equal(read(`      standards-ref: ${sha} # main`), undefined);
+});
