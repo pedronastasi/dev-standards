@@ -80,6 +80,7 @@ test('a design breach that makes the code grow is high, and high blocks (specs/0
   const prompt = systemPrompt(8);
   assert.match(prompt, /"high"[^"]*design breach that makes the code grow/);
   assert.match(prompt, /A design breach is "high" when/);
+  assert.match(prompt, /code whose last use this change removed/);
   assert.match(prompt, /"critical" and "high" block the merge/);
 });
 

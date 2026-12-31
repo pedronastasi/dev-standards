@@ -33,10 +33,11 @@ them off. A repository's own rules, specs and ADRs win over them.
 
 ## What blocks
 
-A design breach is `high`, and so blocks, when the change adds:
+A design breach is `high`, and so blocks, when the change brings:
 
 - logic that repeats logic elsewhere in the change or the repository;
-- code, an option or an abstraction with no use today;
+- code, an option or an abstraction with no use today, or code whose last use the
+  change removed;
 - a second, unrelated responsibility, or logic in the wrong layer;
 - complexity that a clearly simpler version would avoid;
 - work that grows with the data until real use makes it fail or crawl.

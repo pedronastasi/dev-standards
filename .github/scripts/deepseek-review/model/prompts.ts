@@ -37,11 +37,11 @@ clear and easy to change. Judge the code this change adds or changes against:
 - Consistency: the pattern the repository already uses, not a second way to do
   the same thing.
 
-A design breach is "high" when the change adds one of these:
+A design breach is "high" when the change brings one of these:
 - logic that repeats logic elsewhere in the change or the repository, so that a
   fix to one must be made to the other;
 - code, an option or an abstraction that nothing uses, or that serves only an
-  imagined future need;
+  imagined future need, or code whose last use this change removed;
 - a function or module that takes on a second, unrelated responsibility, or logic
   put in a layer that should not hold it;
 - complexity that a clearly simpler version, which you can describe, would avoid;
