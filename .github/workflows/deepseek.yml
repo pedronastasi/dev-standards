@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   review:
-    uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@bfd3b10e599dec59445b17f58453c7f9b9ef0843 # spec 005, not released yet
+    uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@daeb8e5c85fd7ae8b29d34998ebe052695cd17e0 # spec 005, not released yet
     permissions: { contents: read, issues: read, pull-requests: write, checks: write }
     with:
       # This repository is public, so its issues and pull requests hold nothing
