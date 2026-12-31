@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.0 (2026-12-31)
+
+## What's Changed
+* ci: move the DeepSeek reviewer to v0.15.0, which blocks design breaches by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/78
+* feat: size every spec for one pull request of fewer than 12 files by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/80
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.15.0...v0.16.0
+
 ## 0.15.0 (2026-12-31)
 
 ## What's Changed
