@@ -54,7 +54,8 @@ async function readRecord(
       signal,
     });
     if (res.status >= 300 && res.status < 400) return 'it was moved';
-    if (res.status === 404 || res.status === 410) return 'not found';
+    if (res.status === 404) return 'not found';
+    if (res.status === 410) return 'it was deleted';
     if (!res.ok) return 'GitHub did not give it';
     const data: unknown = await res.json();
     return data && typeof data === 'object' ? (data as Record_) : 'GitHub did not give it';

@@ -205,8 +205,9 @@ the syntax below, or only a comment line such as `# nothing private` when it has
 none. Without that file it is not read, and the summary says so.
 
 Public repositories need nothing else. Private ones need a GitHub App on the
-owner's account whose only permission is **Contents: read-only**, given the
-repositories that may be read; its ID and private key go in two secrets:
+owner's account with **Contents: read-only** and, for the linked pull requests of
+private repositories, **Pull requests: read-only** as well, given the repositories
+that may be read; its ID and private key go in two secrets:
 
 ```yaml
 jobs:

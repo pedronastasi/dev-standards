@@ -392,7 +392,8 @@ test('a pull request that cannot be read is left out, in the reviewer’s words 
     '/repos/acme/shop/pulls/6': pull(),
   };
   const result = await readFrom(routes, ['#1 #2 #3 #4 #5 #6']);
-  // A number that is no pull request, gone or absent, is skipped quietly.
+  // 404 is a number that is no pull request, so it is skipped quietly; 410 is
+  // a deleted pull request, so the summary names it.
   assert.deepEqual(
     result.read.map(p => p.number),
     [6],
@@ -401,6 +402,7 @@ test('a pull request that cannot be read is left out, in the reviewer’s words 
     result.left.map(l => [l.number, l.why]),
     [
       [1, 'GitHub did not give it'],
+      [2, 'it was deleted'],
       [3, 'GitHub did not give it'],
       [4, 'GitHub did not give it'],
       [5, 'GitHub did not give it'],
