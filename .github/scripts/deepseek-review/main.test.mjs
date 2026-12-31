@@ -261,6 +261,39 @@ test('a quote from a linked pull request blocks, and one that is not in it does 
   assert.equal(printed.match(/Downgraded from blocking/g).length, 1);
 });
 
+test('read-repositories narrows the other repositories whose pull requests are read (specs/004 V3)', async () => {
+  const pr = { ...PR, body: 'See acme/other#5.' };
+  const routes = {
+    '/repos/acme/other': {
+      full_name: 'acme/other',
+      default_branch: 'main',
+      private: false,
+      visibility: 'public',
+    },
+    '/repos/acme/other/contents/.github/deepseek-private-paths': {
+      type: 'file',
+      content: Buffer.from('# nothing private\n').toString('base64'),
+    },
+    '/repos/acme/other/pulls/5': {
+      title: 'Elsewhere',
+      state: 'open',
+      body: 'Text.',
+      author_association: 'MEMBER',
+    },
+  };
+  const { github, model, printed } = await run({
+    pr,
+    routes,
+    env: { READ_PULL_REQUESTS: 'true' },
+  });
+  assert.ok(!github.some(request => request.includes('/repos/acme/other')));
+  assert.doesNotMatch(JSON.stringify(model), /Elsewhere/);
+  assert.match(
+    printed,
+    /Linked pull requests not read: `acme\/other#5` \(the review reads no other repository\)/,
+  );
+});
+
 test('a pull request GitHub refuses leaves the review running, without its error (specs/004 V9)', async () => {
   const { model, printed } = await run({
     pr: PR_REF,

@@ -73,16 +73,22 @@ async function accessTo({
   own,
   caller,
   app,
+  repositories,
   signal,
 }: {
   name: string;
   own: string;
   caller: Visible;
   app: App | undefined;
+  /** The caller's `read-repositories`, which narrows the other repository reads. */
+  repositories: { off: boolean; only?: string[] | undefined };
   signal: AbortSignal;
 }): Promise<Access | string> {
   if (sameName(name, own)) return { token: undefined, visibility: caller };
   if (ownerOf(name) !== ownerOf(own)) return 'it has another owner';
+  if (repositories.off) return 'the review reads no other repository';
+  if (repositories.only && !repositories.only.some(allowed => sameName(allowed, name)))
+    return 'it is not one of the repositories this review reads';
 
   const withRecord = async (
     record: Record_,
@@ -101,6 +107,7 @@ async function accessTo({
           PRIVATE_PATHS_FILE,
           String(record.default_branch ?? 'main'),
           token,
+          signal,
         ),
       );
     } catch {
@@ -119,7 +126,7 @@ async function accessTo({
   if (!app || caller === 'public') return first === 'not found' ? 'it cannot be read' : first;
   let token: string;
   try {
-    token = await pullRequestToken(app, name);
+    token = await pullRequestToken(app, name, signal);
   } catch {
     return 'it cannot be read';
   }
@@ -140,6 +147,7 @@ export async function readLinkedPullRequests({
   texts,
   caller,
   app,
+  repositories = { off: false },
   timeoutMs = PULLS_MS,
 }: {
   repository: string;
@@ -148,6 +156,8 @@ export async function readLinkedPullRequests({
   /** GitHub's own record of the pull request's repository. */
   caller: Partial<RepositoryRecord> | undefined;
   app?: App | undefined;
+  /** The caller's `read-repositories`: `none` or a list narrows other repositories. */
+  repositories?: { off: boolean; only?: string[] | undefined } | undefined;
   timeoutMs?: number;
 }): Promise<PullRequestsRead> {
   const references = linkedReferences(texts, repository);
@@ -159,7 +169,14 @@ export async function readLinkedPullRequests({
     const key = name.toLowerCase();
     let found = access.get(key);
     if (!found) {
-      found = accessTo({ name, own: repository, caller: callerVisibility, app, signal });
+      found = accessTo({
+        name,
+        own: repository,
+        caller: callerVisibility,
+        app,
+        repositories,
+        signal,
+      });
       access.set(key, found);
     }
     return found;

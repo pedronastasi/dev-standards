@@ -70,12 +70,12 @@ on:
         default: 40
       read-repositories:
         description: >-
-          Which other repositories of this one's owner the model may read. Empty
-          means all of them, `none` turns it off, and a list of `owner/name`,
-          one per line, narrows it. Another owner's is never read. Each must
-          declare its private paths in its own `.github/deepseek-private-paths`,
-          and be at least as visible as this one. Private ones also need the
-          GitHub App below.
+          Which other repositories of this one's owner the review may read, with
+          its code tools and for linked pull requests. Empty means all of them,
+          `none` turns it off, and a list of `owner/name`, one per line, narrows
+          it. Another owner's is never read. Each must declare its private paths
+          in its own `.github/deepseek-private-paths`, and be at least as visible
+          as this one. Private ones also need the GitHub App below.
         type: string
         default: ''
       read-issues:

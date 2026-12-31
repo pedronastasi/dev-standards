@@ -134,7 +134,9 @@ async function main() {
   const linked = issues?.read ?? [];
   if (issues) console.log(`Linked issues: ${linked.length} read, ${issues.left.length} left out.`);
   // Off unless the caller turned it on, for the same reason: a pull request's
-  // text is outside `private-paths`.
+  // text is outside `private-paths`. `read-repositories` narrows the other
+  // repositories it may read, as it does for the code tools.
+  const { off, only } = parseRepositories(env.READ_REPOSITORIES);
   const pulls =
     env.READ_PULL_REQUESTS === 'true'
       ? await readLinkedPullRequests({
@@ -142,6 +144,7 @@ async function main() {
           texts: historyTexts(pr, [...issueComments, ...lineComments, ...reviews]),
           caller: pr.base?.repo,
           app,
+          repositories: { off, only },
         })
       : undefined;
   const related = pulls?.read ?? [];
@@ -187,7 +190,6 @@ async function main() {
     // The owner is the one of the repository the event is about, from GitHub's
     // record of it: nothing the pull request says can change it.
     const caller = { ...pr.base?.repo, full_name: repository };
-    const { off, only } = parseRepositories(env.READ_REPOSITORIES);
     if (!off) others = await findRepositories({ caller, only, app, signal });
     const sent = request.system + request.user + repositoriesText(others?.available ?? []);
     const room = CONTEXT_CHARS - sent.length - PROMPT_ROOM;

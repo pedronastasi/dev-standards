@@ -33,7 +33,11 @@ const OTHER = {
 };
 
 /** Reads what `texts` link; `routes` maps a path to a record, a function answering, or nothing. */
-async function readFrom(routes, texts, { caller = PRIVATE_CALLER, app, timeoutMs } = {}) {
+async function readFrom(
+  routes,
+  texts,
+  { caller = PRIVATE_CALLER, app, timeoutMs, repositories } = {},
+) {
   const requests = [];
   const original = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => {
@@ -50,6 +54,7 @@ async function readFrom(routes, texts, { caller = PRIVATE_CALLER, app, timeoutMs
       texts,
       caller,
       app,
+      repositories,
       timeoutMs,
     });
     return { ...result, requests, summary: renderContext({ pulls: result }) };
@@ -290,6 +295,76 @@ test('a pull request that has not come when the time is up is left out (specs/00
   assert.ok(Date.now() - started < 5_000);
   assert.deepEqual(read, []);
   assert.match(summary, /Linked pull requests not read: `#1` \(GitHub did not give it\)\./);
+});
+
+test('read-repositories narrows the other repositories whose pull requests are read (specs/004 V3)', async () => {
+  const routes = {
+    '/repos/acme/shop/pulls/7': pull({ title: 'Own' }),
+    '/repos/acme/other': OTHER,
+    '/repos/acme/other/contents/.github/deepseek-private-paths': declared('# nothing private\n'),
+    '/repos/acme/other/pulls/5': pull({ title: 'Elsewhere' }),
+  };
+
+  const none = await readFrom(routes, ['#7 acme/other#5'], {
+    repositories: { off: true },
+  });
+  assert.deepEqual(
+    none.read.map(p => p.title),
+    ['Own'],
+  );
+  assert.deepEqual(none.requests, [
+    { path: '/repos/acme/shop/pulls/7', method: 'GET', redirect: 'manual' },
+  ]);
+  assert.match(none.summary, /`acme\/other#5` \(the review reads no other repository\)/);
+
+  const notListed = await readFrom(routes, ['acme/other#5'], {
+    repositories: { off: false, only: ['acme/elsewhere'] },
+  });
+  assert.deepEqual(notListed.read, []);
+  assert.deepEqual(notListed.requests, []);
+  assert.match(
+    notListed.summary,
+    /`acme\/other#5` \(it is not one of the repositories this review reads\)/,
+  );
+
+  const listed = await readFrom(routes, ['acme/other#5'], {
+    repositories: { off: false, only: ['acme/other'] },
+  });
+  assert.deepEqual(
+    listed.read.map(p => p.title),
+    ['Elsewhere'],
+  );
+});
+
+test('the time limit covers the declaration read and the App token mint (specs/004 V7)', async () => {
+  const hangs = ({ signal }) =>
+    new Promise((_resolve, reject) => {
+      const late = setTimeout(() => reject(new Error('the time limit did not hold')), 10_000);
+      signal.addEventListener('abort', () => {
+        clearTimeout(late);
+        reject(signal.reason);
+      });
+    });
+
+  const declaration = await readFrom(
+    {
+      '/repos/acme/other': OTHER,
+      '/repos/acme/other/contents/.github/deepseek-private-paths': hangs,
+      '/repos/acme/other/pulls/5': pull(),
+    },
+    ['acme/other#5'],
+    { timeoutMs: 50 },
+  );
+  assert.deepEqual(declaration.read, []);
+  assert.match(declaration.summary, /`acme\/other#5` \(GitHub did not give it\)/);
+
+  const mint = await readFrom(
+    { '/app/installations': hangs, '/repos/acme/other/pulls/5': pull() },
+    ['acme/other#5'],
+    { app: APP, timeoutMs: 50 },
+  );
+  assert.deepEqual(mint.read, []);
+  assert.match(mint.summary, /`acme\/other#5` \(it cannot be read\)/);
 });
 
 test('a pull request that cannot be read is left out, in the reviewer’s words (specs/004 V9)', async () => {
