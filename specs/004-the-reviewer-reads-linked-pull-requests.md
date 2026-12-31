@@ -49,6 +49,9 @@ The repository is opened when a reference first names it, with the rules
 [spec 001](001-the-reviewer-explores-code.md) sets for the code tools:
 
 - it is of the same owner as the pull request's repository;
+- `read-repositories` does not refuse it as it does for the code tools: `none`
+  reads no other repository's pull requests, and a list reads only the ones it
+  names;
 - it is at least as visible as the caller: a public caller reads only public
   ones, an internal one never a private one, and an unknown visibility counts
   as public for the caller and private for the other;
