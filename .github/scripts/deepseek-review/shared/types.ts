@@ -83,6 +83,19 @@ export type PullRequest = {
   base?: { repo?: RepositoryRecord };
 };
 
+/** An issue the pull request links, as the model gets it. */
+export type LinkedIssue = { number: number; title: string; state: string; text: string };
+
+/** The linked issues that were read, and those that were not. */
+export type IssuesRead = {
+  read: LinkedIssue[];
+  /** Those read only in part. */
+  cut: number[];
+  left: { number: number; why: string }[];
+  /** How many more numbers were linked than GitHub was asked about. */
+  unasked: number;
+};
+
 export type Log = (line: string) => void;
 
 /** The folders and files where a repository keeps its rules. */
@@ -102,6 +115,7 @@ export type ReadContext = {
   refused?: Refused[] | undefined;
   note?: string | undefined;
   stopped?: string;
+  issues?: IssuesRead | undefined;
 };
 
 export type Files = Map<string, Buffer>;

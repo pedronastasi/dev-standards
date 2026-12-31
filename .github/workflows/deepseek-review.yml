@@ -5,7 +5,7 @@ name: DeepSeek Review (reusable)
 #   jobs:
 #     review:
 #       uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@main
-#       permissions: { contents: read, pull-requests: write, checks: write }
+#       permissions: { contents: read, issues: read, pull-requests: write, checks: write }
 #       secrets:
 #         deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
 #
@@ -74,6 +74,13 @@ on:
           GitHub App below.
         type: string
         default: ''
+      read-issues:
+        description: >-
+          Send the model the issues of this repository that the pull request's
+          title or description links. `private-paths` does not cover an issue, so
+          turn this on only where no issue or pull request holds private data.
+        type: boolean
+        default: false
     secrets:
       deepseek-api-key:
         description: A DeepSeek API token from https://platform.deepseek.com.
@@ -125,7 +132,10 @@ jobs:
     timeout-minutes: 50
     # checks: write posts the check run that blocks the merge on blocking
     # findings; pull-requests: write posts the review and inline comments.
-    permissions: { contents: read, pull-requests: write, checks: write }
+    # issues: read is for `read-issues`, and asked for on or off: a called
+    # workflow declares its permissions once, and GitHub does not start one that
+    # asks for more than its caller grants.
+    permissions: { contents: read, issues: read, pull-requests: write, checks: write }
     steps:
       # The reviewer comes from the commit of this workflow, so a caller's pin on
       # the one pins the other (docs/adr/0008). An empty value here would make the
@@ -161,6 +171,7 @@ jobs:
           PRIVATE_PATHS: ${{ inputs.private-paths }}
           MAX_TOOL_CALLS: ${{ inputs.max-tool-calls }}
           READ_REPOSITORIES: ${{ inputs.read-repositories }}
+          READ_ISSUES: ${{ inputs.read-issues }}
           APP_ID: ${{ secrets.app-id }}
           APP_PRIVATE_KEY: ${{ secrets.app-private-key }}
         run: node .github/scripts/deepseek-review/main.ts

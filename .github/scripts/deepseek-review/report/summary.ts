@@ -1,6 +1,6 @@
 // What the reviewer writes on the pull request.
 
-import type { Finding, Review, ReadContext } from '../shared/types.ts';
+import type { Finding, IssuesRead, Review, ReadContext } from '../shared/types.ts';
 
 export const MARKER = '<!-- deepseek-review -->';
 
@@ -8,6 +8,23 @@ export const CHECK_NAME = 'DeepSeek Review';
 
 /** The most files read with tools that a summary names, so it fits in a comment. */
 const MAX_NAMED = 100;
+
+/**
+ * The linked issues that were read, cut or left out, by number. In code marks, so
+ * that GitHub does not note on each issue that the review mentions it.
+ */
+function renderIssues({ read, cut, left, unasked }: IssuesRead) {
+  const list = (numbers: number[]) => numbers.map(n => `\`#${n}\``).join(', ');
+  const parts = [];
+  if (read.length) parts.push(`Linked issues read: ${list(read.map(i => i.number))}.`);
+  if (cut.length) parts.push(`Linked issues cut to fit: ${list(cut)}.`);
+  if (left.length)
+    parts.push(
+      `Linked issues not read: ${left.map(i => `\`#${i.number}\` (${i.why})`).join(', ')}.`,
+    );
+  if (unasked) parts.push(`Linked numbers not looked up: ${unasked} more.`);
+  return parts;
+}
 
 /** One line naming what the review read, and what it could not. */
 export function renderContext({
@@ -21,6 +38,7 @@ export function renderContext({
   refused = [],
   note = '',
   stopped = '',
+  issues,
 }: ReadContext) {
   const list = (paths: string[]) => paths.map(p => `\`${p}\``).join(', ');
   const parts = [];
@@ -32,6 +50,7 @@ export function renderContext({
     : '';
   const readAll = [readList, withTools].filter(Boolean).join('; ');
   if (readAll) parts.push(`Read: ${readAll}.`);
+  if (issues) parts.push(...renderIssues(issues));
   if (cut.length) parts.push(`Cut to fit: ${list(cut)}.`);
   if (left.length) parts.push(`Left out to fit: ${list(left)}.`);
   if (notFound.length) parts.push(`Cited but not found: ${list(notFound)}.`);

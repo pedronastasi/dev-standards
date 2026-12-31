@@ -160,7 +160,8 @@ The tests in `.github/scripts/deepseek-review/` prove, with a fake model and a f
   or without a valid declaration of private paths.
 - **V5.** A public caller never uses the App.
 - **V6.** With tools off, or refused by the endpoint, the request sent is the
-  one sent before tools existed.
+  one sent before tools existed, plus the linked issues where `read-issues` is on
+  ([spec 003](003-the-reviewer-reads-issues.md)).
 - **V7.** A quote from a tool's result is evidence, and the summary names it.
 - **V8.** Bad arguments, symlinks and `.git` are refused.
 - **V9.** A failing tool is reported to the model, without the error's text,

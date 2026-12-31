@@ -21,7 +21,8 @@ import {
   parsePrivatePaths,
   withholdPrivate,
 } from './material/private-paths.ts';
-import { repositoriesText, systemPrompt, userPrompt } from './model/prompts.ts';
+import { issueLabel, readLinkedIssues } from './material/issues.ts';
+import { ISSUES_PROMPT, repositoriesText, systemPrompt, userPrompt } from './model/prompts.ts';
 import {
   REPLY_EVENTS,
   collectReplies,
@@ -118,12 +119,20 @@ async function main() {
     ...(await gatherRepoContext(repository, headSha, pr, { files, privatePaths })),
     withheld: files.filter(f => f.private).map(f => f.filename),
   };
+  // Off unless the caller turned it on: nothing can tell whether an issue holds
+  // private data.
+  const issues =
+    env.READ_ISSUES === 'true'
+      ? await readLinkedIssues({ repository, pr, caller: pr.base?.repo })
+      : undefined;
+  const linked = issues?.read ?? [];
+  if (issues) console.log(`Linked issues: ${linked.length} read, ${issues.left.length} left out.`);
   const request: ModelRequest = {
     baseUrl: env.BASE_URL || 'https://api.deepseek.com',
     apiKey,
     model,
     reasoningEffort,
-    system: systemPrompt(maxFindings),
+    system: systemPrompt(maxFindings) + (linked.length ? ISSUES_PROMPT : ''),
     user: userPrompt({
       title: pr.title,
       body: pr.body,
@@ -133,9 +142,11 @@ async function main() {
       previous: previous?.body,
       sameCommit: REPLY_EVENTS.has(event) && !!earlier?.sha && headSha.startsWith(earlier.sha),
       replies,
+      issues: linked,
     }),
   };
   const sources = evidenceSources(context.sources, files, maxDiffChars);
+  for (const i of linked) sources.set(issueLabel(i.number), `${i.title}\n${i.text}`);
   const calls = maxToolCalls(env.MAX_TOOL_CALLS);
   let tools: Tools | undefined;
   let others: OtherRepositories | undefined;
@@ -181,6 +192,7 @@ async function main() {
     stopped,
     refused: others?.refused,
     note: others?.note,
+    issues,
   };
   const summary = renderSummary({
     findings,

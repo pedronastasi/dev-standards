@@ -1,0 +1,176 @@
+// The whole reviewer, run as the workflow runs it, against a GitHub and a model on
+// this machine. DRY_RUN prints the summary instead of posting it.
+// specs/001-the-reviewer-explores-code.md § Verification
+// specs/003-the-reviewer-reads-issues.md § Verification
+
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { createServer } from 'node:http';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { ISSUES_PROMPT, systemPrompt, userPrompt } from './model/prompts.ts';
+
+const MAIN = fileURLToPath(new URL('./main.ts', import.meta.url));
+
+const PR = {
+  state: 'open',
+  title: 'Sum the cart',
+  body: 'Closes #59.',
+  user: { login: 'ana', type: 'User' },
+  head: { sha: 'a'.repeat(40), repo: { full_name: 'acme/shop' } },
+  base: { repo: { full_name: 'acme/shop', private: false, visibility: 'public' } },
+};
+
+const ISSUE = {
+  title: 'Totals are wrong',
+  state: 'open',
+  body: 'The total must include the shipping.',
+  author_association: 'OWNER',
+};
+
+const finding = (source, quote) => ({
+  severity: 'high',
+  problem: `Rests on ${source}.`,
+  evidence: { source, quote },
+});
+
+/** Runs a review: the requests GitHub and the model got, and what the job printed. */
+async function run({ env = {}, issue = ISSUE, status = 200, findings = [] } = {}) {
+  const github = [];
+  const model = [];
+  const answers = {
+    '/repos/acme/shop/pulls/7': PR,
+    '/repos/acme/shop/issues/7/comments': [],
+    '/repos/acme/shop/pulls/7/comments': [],
+    '/repos/acme/shop/pulls/7/reviews': [],
+    '/repos/acme/shop/pulls/7/files': [
+      { filename: 'cart.ts', patch: '@@ -1 +1 @@\n+const a = 1;' },
+    ],
+  };
+  const server = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const path = req.url.split('?')[0];
+    const send = (code, value) => res.writeHead(code).end(JSON.stringify(value));
+    if (path === '/model/chat/completions') {
+      model.push(JSON.parse(body));
+      const content = JSON.stringify({ findings, verdict: 'Fine.' });
+      return send(200, { choices: [{ message: { content } }] });
+    }
+    github.push(`${req.method} ${path}`);
+    if (path === '/repos/acme/shop/issues/59') return send(status, issue);
+    return path in answers ? send(200, answers[path]) : send(404, {});
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const { stdout, stderr } = await promisify(execFile)(process.execPath, [MAIN], {
+      timeout: 30_000,
+      env: {
+        PATH: process.env.PATH,
+        GITHUB_API_URL: url,
+        GITHUB_TOKEN: 'invented-token',
+        GITHUB_REPOSITORY: 'acme/shop',
+        PR_NUMBER: '7',
+        EVENT_NAME: 'pull_request',
+        DEEPSEEK_API_KEY: 'invented-key',
+        BASE_URL: `${url}/model`,
+        READ_REPOSITORIES: 'none',
+        DRY_RUN: '1',
+        ...env,
+      },
+    });
+    return { github, model, printed: stdout + stderr };
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+const asksIssue = github => github.some(request => request.includes('/issues/59'));
+
+const PLAIN_USER = userPrompt({
+  title: PR.title,
+  body: PR.body,
+  repoContext: '',
+  diff: '--- cart.ts\n+++ cart.ts\n@@ -1 +1 @@\n+const a = 1;\n',
+  truncated: false,
+  replies: [],
+});
+
+const TOOLS = ['search_text', 'list_files', 'read_file'];
+
+test('with read-issues off no issue is asked for, and the request is unchanged (specs/003 V1)', async () => {
+  const [unset, off] = await Promise.all([run(), run({ env: { READ_ISSUES: 'false' } })]);
+  for (const { github, model, printed } of [unset, off]) {
+    assert.ok(!asksIssue(github));
+    assert.equal(model.length, 1);
+    const [system, user] = model[0].messages;
+    assert.ok(system.content.startsWith(systemPrompt(8)));
+    assert.equal(user.content, PLAIN_USER);
+    assert.doesNotMatch(JSON.stringify(model[0]), /linked_issues|issue #/);
+    assert.deepEqual(
+      model[0].tools.map(t => t.function.name),
+      TOOLS,
+    );
+    assert.doesNotMatch(printed, /Linked issues/);
+  }
+});
+
+test('with tools off the request has the linked issues, and nothing else new (specs/001 V6) (specs/003 V10)', async () => {
+  const [off, on] = await Promise.all([
+    run({ env: { MAX_TOOL_CALLS: '0' } }),
+    run({ env: { MAX_TOOL_CALLS: '0', READ_ISSUES: 'true' } }),
+  ]);
+  assert.deepEqual(
+    off.model[0].messages.map(m => m.content),
+    [systemPrompt(8), PLAIN_USER],
+  );
+  assert.ok(on.github.includes('GET /repos/acme/shop/issues/59'));
+  assert.ok(!('tools' in on.model[0]));
+  const [system, user] = on.model[0].messages.map(m => m.content);
+  assert.equal(system, systemPrompt(8) + ISSUES_PROMPT);
+  const sent =
+    '<linked_issues>\n<issue source="issue #59" state="open">\n' +
+    '<issue_title>Totals are wrong</issue_title>\nThe total must include the shipping.\n' +
+    '</issue>\n</linked_issues>\n\n';
+  assert.ok(user.includes(sent));
+  assert.equal(user.replace(sent, ''), PLAIN_USER);
+  assert.match(on.printed, /Linked issues read: `#59`\./);
+});
+
+test('a quote from a linked issue blocks, and one that is not in it does not (specs/003 V8)', async () => {
+  const { printed } = await run({
+    env: { READ_ISSUES: 'true' },
+    findings: [
+      finding('issue #59', 'must include the shipping'),
+      finding('issue #60', 'must include the shipping'),
+      finding('issue #59', 'must include the invented tax'),
+    ],
+  });
+  assert.match(printed, /### Blocking \(1\)\n- \*\*high\*\*: Rests on issue #59\./);
+  assert.equal(printed.match(/Downgraded from blocking/g).length, 2);
+});
+
+test('an outsider’s issue reaches neither the model nor the log (specs/003 V7)', async () => {
+  const { model, printed } = await run({
+    env: { READ_ISSUES: 'true' },
+    issue: { ...ISSUE, title: 'Invented decoy', author_association: 'NONE' },
+  });
+  assert.doesNotMatch(JSON.stringify(model) + printed, /decoy|shipping/);
+  assert.equal(model[0].messages[1].content, PLAIN_USER);
+  assert.match(printed, /Linked issues not read: `#59` \(its author is not of this repository\)/);
+});
+
+test('an issue GitHub refuses leaves the review running, without its error (specs/003 V9)', async () => {
+  const { model, printed } = await run({
+    env: { READ_ISSUES: 'true' },
+    issue: { message: 'an invented private error' },
+    status: 403,
+  });
+  assert.equal(model[0].messages[1].content, PLAIN_USER);
+  assert.match(printed, /No issues found\./);
+  assert.match(printed, /^Linked issues: 0 read, 1 left out\.$/m);
+  assert.doesNotMatch(JSON.stringify(model) + printed, /invented private/);
+});

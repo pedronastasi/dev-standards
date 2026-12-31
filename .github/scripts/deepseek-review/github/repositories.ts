@@ -18,7 +18,9 @@ type Installation = { id: number; account?: { login: string } | null };
 const VISIBILITY = { public: 0, internal: 1, private: 2 };
 
 /** A repository's visibility from GitHub's answer; undefined when it does not say. */
-function visibilityOf(repo: RepositoryRecord | undefined): keyof typeof VISIBILITY | undefined {
+export function visibilityOf(
+  repo: Partial<RepositoryRecord> | undefined,
+): keyof typeof VISIBILITY | undefined {
   if (repo?.private === false) return 'public';
   if (repo?.private !== true) return undefined;
   return repo.visibility === 'internal' ? 'internal' : 'private';

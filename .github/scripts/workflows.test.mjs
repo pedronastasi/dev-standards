@@ -1,4 +1,5 @@
 // What the workflows run is pinned, and the jobs two of them share stay the same.
+// specs/003-the-reviewer-reads-issues.md § Verification
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -100,4 +101,23 @@ test('the DeepSeek workflow stops when GitHub gives no commit to run', () => {
   assert.equal(status('owner/name', ''), 1);
   assert.equal(status('', sha), 1);
   assert.equal(status('owner/name', 'main'), 1);
+});
+
+// GitHub does not start a called workflow that asks for more than its caller grants.
+test('the DeepSeek workflow and its callers have issues: read (specs/003 V11)', () => {
+  const template = '../../plugins/sdlc/skills/adopt/templates/workflows/deepseek.yml';
+  for (const name of ['deepseek-review.yml', 'deepseek.yml', template]) {
+    const [, granted] = code(name).match(/^ {4}permissions: \{(.*)\}$/m);
+    assert.deepEqual(
+      granted.split(',').map(entry => entry.trim()),
+      ['contents: read', 'issues: read', 'pull-requests: write', 'checks: write'],
+      name,
+    );
+  }
+});
+
+test('read-issues is off by default, and reaches the reviewer (specs/003 V1)', () => {
+  const workflow = code('deepseek-review.yml');
+  assert.match(workflow, /\n {6}read-issues:\n[\s\S]*?type: boolean\n {8}default: false\n/);
+  assert.match(workflow, /\n {10}READ_ISSUES: \$\{\{ inputs\.read-issues \}\}\n/);
 });

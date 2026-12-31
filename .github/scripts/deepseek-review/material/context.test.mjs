@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ISSUE_CHARS } from './issues.ts';
 import { BUDGETS, DIFF_CHARS, FILE_CHARS, gatherRepoContext } from './context.ts';
 import { MAX_OUTPUT_TOKENS } from '../model/requests.ts';
 import { withholdPrivate } from './private-paths.ts';
@@ -93,6 +94,7 @@ test('everything a review may read fits the context beside the longest answer', 
   const replies = 20_000;
   const read =
     DIFF_CHARS +
+    ISSUE_CHARS +
     BUDGETS.rules +
     BUDGETS.specs +
     BUDGETS.code +
