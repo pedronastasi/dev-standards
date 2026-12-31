@@ -49,7 +49,8 @@ wants it to block says so in its own rules.
 
 ## What blocks
 
-A design breach is `high`, and so blocks, when the change brings:
+A design breach is `high`, and so blocks, when it is in code the change adds, or in
+a function, class or block it edits, and is one of these:
 
 - logic that repeats logic elsewhere in the change or the repository;
 - code, an option or an abstraction with no use today, or code whose last use the
@@ -66,10 +67,21 @@ A reply settles a design finding as it does any other
 ([spec 002](002-a-reply-starts-a-review.md)): a good reason to keep the design is
 enough.
 
+## Each pull request improves the files it touches
+
+Old code is judged too, in every file the change touches. An old breach in a
+function, class or block the change edits blocks like a new one. One elsewhere in
+the file is reported as `medium` or `low`, to be fixed while the file is open or
+answered.
+
+Leaving old code alone was rejected: nobody opens a pull request only to clean, so
+what is wrong would stay. Blocking on the whole file was rejected too: a one-line
+fix in a long file would wait for its rewrite.
+
 ## What is not reported
 
-- **Old code** the change does not touch or make worse. Otherwise a small fix
-  would have to pay for the whole file.
+- **Old code in a file the change does not touch**, except as the other copy of
+  repeated code.
 - **Lines that only look alike**, but would change for different reasons, and
   tests that repeat their setup to stay readable.
 - **A missing abstraction** for a need that does not exist yet. When principles
@@ -84,7 +96,8 @@ The tests in `.github/scripts/deepseek-review/` prove:
 
 - **V1.** The prompt names every principle.
 - **V2.** The prompt makes a breach that makes the code grow `high`, which blocks.
-- **V3.** The prompt leaves out old code, and lets the repository's rules win.
+- **V3.** The prompt judges old code in changed files, blocks on it only where the
+  change edits, leaves other files alone, and lets the repository's rules win.
 - **V4.** With tools, the model is told to search for an existing copy of what the
   change adds, and for the uses of code before it calls it unused.
 - **V5.** The prompt prefers classes in new modules, does not let that block, and

@@ -85,9 +85,12 @@ test('a design breach that makes the code grow is high, and high blocks (specs/0
   assert.match(prompt, /"critical" and "high" block the merge/);
 });
 
-test('the prompt leaves out old code and what the repository asks for (specs/005 V3)', () => {
+test('old code in a changed file counts, and the rules of the repository win (specs/005 V3)', () => {
   const prompt = systemPrompt(8);
-  assert.match(prompt, /code that was there before/);
+  assert.match(prompt, /every changed file, old code\s+included/);
+  assert.match(prompt, /block it edits, even if the breach was there before/);
+  assert.match(prompt, /old one elsewhere in a\s+changed file: report it/);
+  assert.match(prompt, /old code in a file this change does not touch/);
   assert.match(prompt, /own rules, specs or ADRs ask for\s+that design: they win/);
 });
 

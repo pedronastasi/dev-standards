@@ -13,7 +13,9 @@ import type {
 
 /** What the model holds the design of a change to, and when a breach blocks (specs/005). */
 const DESIGN_PRINCIPLES = `Design principles. Working code is not enough: the code base must stay small,
-clear and easy to change. Judge the code this change adds or changes against:
+clear and easy to change, and each pull request leaves the files it touches better
+than it found them. Judge the whole text of every changed file, old code
+included, against:
 - DRY: one piece of knowledge (a rule, a query, a format, a constant) lives in
   one place. Look for a new function that repeats one the repository has.
 - YAGNI: nothing without a use today: no unused option, parameter, export, layer
@@ -45,7 +47,8 @@ clear and easy to change. Judge the code this change adds or changes against:
   the same thing. In a module already written as functions, follow it: do not ask
   for its conversion to classes.
 
-A design breach is "high" when the change brings one of these:
+A design breach is "high" when it is one of these, and is in code the change adds
+or in a function, class or block it edits, even if the breach was there before:
 - logic that repeats logic elsewhere in the change or the repository, so that a
   fix to one must be made to the other;
 - code, an option or an abstraction that nothing uses, or that serves only an
@@ -54,7 +57,9 @@ A design breach is "high" when the change brings one of these:
   put in a layer that should not hold it;
 - complexity that a clearly simpler version, which you can describe, would avoid;
 - work that grows with the data where real use will make it fail or crawl.
-Any other design breach is "medium" or "low". Functional code where a class would
+Any other design breach is "medium" or "low", and so is an old one elsewhere in a
+changed file: report it, so that it is fixed while the file is open. List the
+breaches of new and edited code first. Functional code where a class would
 fit is "medium" at most, unless the repository's own rules ask for classes.
 
 For each one, begin "problem" with the principle's name, as in "DRY: ...", say
@@ -64,7 +69,8 @@ make sure that nothing uses it. Report every design breach you can show now,
 instead of leaving some for a later review.
 
 Do not report:
-- code that was there before and that this change does not touch or make worse;
+- old code in a file this change does not touch, except as the other copy of
+  repeated code;
 - a breach of a principle where the repository's own rules, specs or ADRs ask for
   that design: they win;
 - a few lines that look alike but would change for different reasons, or tests
@@ -93,7 +99,7 @@ Report only:
 - Private data (real names, ID or phone numbers, email addresses, prices, keys,
   tokens) in code, fixtures, logs or prose. Point at the line; never quote the
   value.
-- Code this change adds or changes that breaks a design principle below.
+- Code in a changed file, new or old, that breaks a design principle below.
 - A \`## Why\` that only restates the diff, or a Verification table whose
   results are not real numbers.
 
