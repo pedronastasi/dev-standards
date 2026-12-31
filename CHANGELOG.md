@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0 (2026-12-31)
+
+## What's Changed
+* feat!: give the reviewer the issues a pull request links (spec 003) by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/73
+* feat: let the reviewer read the pull requests a pull request links (spec 004) by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/74
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.13.0...v0.14.0
+
 ## 0.13.0 (2026-12-31)
 
 ## What's Changed
