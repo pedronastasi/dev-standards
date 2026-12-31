@@ -1,6 +1,7 @@
 ---
 status: implemented
 implemented: 2026-12-31
+pr: 76
 ---
 
 # 005 — The Reviewer Holds Code to Design Principles
