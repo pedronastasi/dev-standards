@@ -1,7 +1,8 @@
 // The issues a pull request links, read for the model: specs/003-the-reviewer-reads-issues.md.
 
 import { apiHeaders, apiUrl } from '../github/api.ts';
-import { sameName, visibilityOf } from '../github/repositories.ts';
+import { ownReferences } from './links.ts';
+import { visibilityOf } from '../github/repositories.ts';
 import type { IssuesRead, LinkedIssue, PullRequest, RepositoryRecord } from '../shared/types.ts';
 
 /** The most issues sent, the characters they share, and the numbers GitHub is asked about. */
@@ -28,23 +29,12 @@ type IssueRecord = {
 /** How a finding names an issue as its source. */
 export const issueLabel = (n: number) => `issue #${n}`;
 
-/** An issue's address, `owner/name#59` or `#59`, in that order of preference. */
-const LINK =
-  /https?:\/\/(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)\/issues\/([1-9]\d{0,9})\b|(?<![\w./-])([\w.-]+\/[\w.-]+)#([1-9]\d{0,9})\b|(?<![\w/&#])#([1-9]\d{0,9})\b/gi;
-
 /**
  * The numbers a text links in `repository`, each once, in the order they are
  * named. Some may be a pull request's: only GitHub can tell.
  */
 export function linkedNumbers(text: string, repository: string) {
-  // `[#59](https://…)` leads to its address, whatever the words in it say.
-  const plain = text.replace(/\[[^[\]\n]*\]\((?=https?:)/gi, '(');
-  const numbers = new Set<number>();
-  for (const [, urlRepo, urlNumber, repo, number, bare] of plain.matchAll(LINK)) {
-    const other = urlRepo ?? repo;
-    if (!other || sameName(other, repository)) numbers.add(Number(urlNumber ?? number ?? bare));
-  }
-  return [...numbers];
+  return ownReferences(text, repository).map(reference => reference.number);
 }
 
 /**

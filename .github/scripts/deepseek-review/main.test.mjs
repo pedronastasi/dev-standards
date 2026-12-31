@@ -2,6 +2,7 @@
 // this machine. DRY_RUN prints the summary instead of posting it.
 // specs/001-the-reviewer-explores-code.md § Verification
 // specs/003-the-reviewer-reads-issues.md § Verification
+// specs/004-the-reviewer-reads-linked-pull-requests.md § Verification
 
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -9,7 +10,7 @@ import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { ISSUES_PROMPT, systemPrompt, userPrompt } from './model/prompts.ts';
+import { ISSUES_PROMPT, PULL_REQUESTS_PROMPT, systemPrompt, userPrompt } from './model/prompts.ts';
 
 const MAIN = fileURLToPath(new URL('./main.ts', import.meta.url));
 
@@ -36,17 +37,25 @@ const finding = (source, quote) => ({
 });
 
 /** Runs a review: the requests GitHub and the model got, and what the job printed. */
-async function run({ env = {}, issue = ISSUE, status = 200, findings = [] } = {}) {
+async function run({
+  env = {},
+  issue = ISSUE,
+  status = 200,
+  findings = [],
+  pr = PR,
+  routes = {},
+} = {}) {
   const github = [];
   const model = [];
   const answers = {
-    '/repos/acme/shop/pulls/7': PR,
+    '/repos/acme/shop/pulls/7': pr,
     '/repos/acme/shop/issues/7/comments': [],
     '/repos/acme/shop/pulls/7/comments': [],
     '/repos/acme/shop/pulls/7/reviews': [],
     '/repos/acme/shop/pulls/7/files': [
       { filename: 'cart.ts', patch: '@@ -1 +1 @@\n+const a = 1;' },
     ],
+    ...routes,
   };
   const server = createServer(async (req, res) => {
     let body = '';
@@ -60,7 +69,10 @@ async function run({ env = {}, issue = ISSUE, status = 200, findings = [] } = {}
     }
     github.push(`${req.method} ${path}`);
     if (path === '/repos/acme/shop/issues/59') return send(status, issue);
-    return path in answers ? send(200, answers[path]) : send(404, {});
+    if (!(path in answers)) return send(404, {});
+    const answer = answers[path];
+    if (typeof answer === 'function') return answer({ send });
+    return send(200, answer);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${server.address().port}`;
@@ -172,5 +184,94 @@ test('an issue GitHub refuses leaves the review running, without its error (spec
   assert.equal(model[0].messages[1].content, PLAIN_USER);
   assert.match(printed, /No issues found\./);
   assert.match(printed, /^Linked issues: 0 read, 1 left out\.$/m);
+  assert.doesNotMatch(JSON.stringify(model) + printed, /invented private/);
+});
+
+const PR_REF = { ...PR, body: 'Closes #59. Supersedes #12.' };
+
+const PULL = {
+  title: 'Earlier attempt',
+  state: 'closed',
+  body: 'It did it this way.',
+  author_association: 'MEMBER',
+};
+
+const asksPull = (github, n) => github.some(request => request.includes(`/pulls/${n}`));
+
+const PLAIN_REF = userPrompt({
+  title: PR_REF.title,
+  body: PR_REF.body,
+  repoContext: '',
+  diff: '--- cart.ts\n+++ cart.ts\n@@ -1 +1 @@\n+const a = 1;\n',
+  truncated: false,
+  replies: [],
+});
+
+test('with read-pull-requests off no pull request is asked for, and the request is unchanged (specs/004 V1)', async () => {
+  const [unset, off] = await Promise.all([
+    run({ pr: PR_REF, routes: { '/repos/acme/shop/pulls/12': PULL } }),
+    run({
+      pr: PR_REF,
+      routes: { '/repos/acme/shop/pulls/12': PULL },
+      env: { READ_PULL_REQUESTS: 'false' },
+    }),
+  ]);
+  for (const { github, model, printed } of [unset, off]) {
+    assert.ok(!asksPull(github, 12));
+    assert.ok(!asksPull(github, 59));
+    const [system, user] = model[0].messages;
+    assert.ok(system.content.startsWith(systemPrompt(8)));
+    assert.equal(user.content, PLAIN_REF);
+    assert.doesNotMatch(JSON.stringify(model[0]), /linked_pull_requests|pull request #/);
+    assert.doesNotMatch(printed, /Linked pull requests/);
+  }
+});
+
+test('with tools off the request has the linked pull requests, and nothing else new (specs/004 V1)', async () => {
+  const { github, model, printed } = await run({
+    pr: PR_REF,
+    routes: { '/repos/acme/shop/pulls/12': PULL },
+    env: { MAX_TOOL_CALLS: '0', READ_PULL_REQUESTS: 'true' },
+  });
+  assert.ok(asksPull(github, 12));
+  assert.ok(asksPull(github, 59));
+  assert.ok(!('tools' in model[0]));
+  const [system, user] = model[0].messages.map(m => m.content);
+  assert.equal(system, systemPrompt(8) + PULL_REQUESTS_PROMPT);
+  const sent =
+    '<linked_pull_requests>\n<pull_request source="pull request #12" state="closed">\n' +
+    '<pull_request_title>Earlier attempt</pull_request_title>\nIt did it this way.\n' +
+    '</pull_request>\n</linked_pull_requests>\n\n';
+  assert.ok(user.includes(sent));
+  assert.equal(user.replace(sent, ''), PLAIN_REF);
+  assert.match(printed, /Linked pull requests read: `#12`\./);
+});
+
+test('a quote from a linked pull request blocks, and one that is not in it does not (specs/004 V8)', async () => {
+  const { printed } = await run({
+    pr: PR_REF,
+    routes: { '/repos/acme/shop/pulls/12': PULL },
+    env: { READ_PULL_REQUESTS: 'true' },
+    findings: [
+      finding('pull request #12', 'It did it this way.'),
+      finding('pull request #12', 'an invented other sentence'),
+    ],
+  });
+  assert.match(printed, /### Blocking \(1\)\n- \*\*high\*\*: Rests on pull request #12\./);
+  assert.equal(printed.match(/Downgraded from blocking/g).length, 1);
+});
+
+test('a pull request GitHub refuses leaves the review running, without its error (specs/004 V9)', async () => {
+  const { model, printed } = await run({
+    pr: PR_REF,
+    routes: {
+      '/repos/acme/shop/pulls/12': ({ send }) =>
+        send(500, { message: 'an invented private error' }),
+    },
+    env: { READ_PULL_REQUESTS: 'true' },
+  });
+  assert.equal(model[0].messages[1].content, PLAIN_REF);
+  assert.match(printed, /No issues found\./);
+  assert.match(printed, /^Linked pull requests: 0 read, 1 left out\.$/m);
   assert.doesNotMatch(JSON.stringify(model) + printed, /invented private/);
 });

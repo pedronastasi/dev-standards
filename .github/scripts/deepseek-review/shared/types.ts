@@ -96,6 +96,33 @@ export type IssuesRead = {
   unasked: number;
 };
 
+/** A record a text addresses: an issue or a pull request, in a repository. */
+export type Reference = { repository: string; number: number };
+
+/** A pull request the pull request links, as the model gets it. */
+export type LinkedPullRequest = {
+  repository: string;
+  number: number;
+  /** How a finding names it as its source. */
+  source: string;
+  title: string;
+  state: string;
+  merged: boolean;
+  text: string;
+};
+
+/** The linked pull requests read, and those that were not. */
+export type PullRequestsRead = {
+  /** The pull request's own repository, which `#12` alone names. */
+  repository: string;
+  read: LinkedPullRequest[];
+  /** Those read only in part. */
+  cut: Reference[];
+  left: (Reference & { why: string })[];
+  /** How many more numbers were linked than GitHub was asked about. */
+  unasked: number;
+};
+
 export type Log = (line: string) => void;
 
 /** The folders and files where a repository keeps its rules. */
@@ -116,6 +143,7 @@ export type ReadContext = {
   note?: string | undefined;
   stopped?: string;
   issues?: IssuesRead | undefined;
+  pulls?: PullRequestsRead | undefined;
 };
 
 export type Files = Map<string, Buffer>;

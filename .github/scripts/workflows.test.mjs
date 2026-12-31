@@ -122,6 +122,12 @@ test('read-issues is off by default, and reaches the reviewer (specs/003 V1)', (
   assert.match(workflow, /\n {10}READ_ISSUES: \$\{\{ inputs\.read-issues \}\}\n/);
 });
 
+test('read-pull-requests is off by default, and reaches the reviewer (specs/004 V1)', () => {
+  const workflow = code('deepseek-review.yml');
+  assert.match(workflow, /\n {6}read-pull-requests:\n[\s\S]*?type: boolean\n {8}default: false\n/);
+  assert.match(workflow, /\n {10}READ_PULL_REQUESTS: \$\{\{ inputs\.read-pull-requests \}\}\n/);
+});
+
 test('the Renovate preset reads a standards-ref with its version', () => {
   const preset = JSON.parse(readFileSync(new URL('../../default.json', import.meta.url), 'utf8'));
   const [manager] = preset.customManagers;

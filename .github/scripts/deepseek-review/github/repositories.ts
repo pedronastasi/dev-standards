@@ -35,37 +35,59 @@ function appJwt(app: App) {
   return `${unsigned}.${signature}`;
 }
 
-const ownerOf = (name: string) => name.split('/')[0].toLowerCase();
+/** The owner of `owner/name`, as GitHub compares it. */
+export const ownerOf = (name: string) => name.split('/')[0].toLowerCase();
 
 export const sameName = (a: unknown, b: unknown) =>
   String(a).toLowerCase() === String(b).toLowerCase();
+
+/** The App's installation on one owner's account. Throws when it is not installed there. */
+async function installationOn(owner: string, app: App) {
+  const installations = await all<Installation>('/app/installations', { token: appJwt(app) });
+  const installation = installations.find(i => sameName(i.account?.login, owner));
+  if (!installation) throw new Error('the App is not installed on this owner');
+  return installation.id;
+}
+
+/** A token for one installation, with only the permissions asked for. */
+async function mint(id: number, app: App, body: object) {
+  const path = `/app/installations/${id}/access_tokens`;
+  return (await github<{ token: string }>(path, { method: 'POST', token: appJwt(app), body }))
+    .token;
+}
 
 /**
  * The App on one owner's account: the repositories it was given there, and a
  * read-only token for one of them. Throws when it is not installed there.
  */
 async function appOn(owner: string, app: App) {
-  const installations = await all<Installation>('/app/installations', { token: appJwt(app) });
-  const installation = installations.find(i => sameName(i.account?.login, owner));
-  if (!installation) throw new Error('the App is not installed on this owner');
-  const mint = async (body: object) => {
-    const path = `/app/installations/${installation.id}/access_tokens`;
-    return (await github<{ token: string }>(path, { method: 'POST', token: appJwt(app), body }))
-      .token;
-  };
+  const id = await installationOn(owner, app);
   // Enough to list them, and to read none.
-  const token = await mint({ permissions: { metadata: 'read' } });
+  const token = await mint(id, app, { permissions: { metadata: 'read' } });
   return {
     repositories: await all<RepositoryRecord>('/installation/repositories', {
       token,
       key: 'repositories',
     }),
     tokenFor: (name: string) =>
-      mint({
+      mint(id, app, {
         repositories: [name.split('/')[1]],
         permissions: { contents: 'read', metadata: 'read' },
       }),
   };
+}
+
+/**
+ * A token from the App on this repository's owner that reads the contents and
+ * the pull requests of one repository, for its declaration of private paths and
+ * its pull requests. Throws when the App cannot be used or lacks the permission.
+ */
+export async function pullRequestToken(app: App, repository: string) {
+  const id = await installationOn(ownerOf(repository), app);
+  return mint(id, app, {
+    repositories: [repository.split('/')[1]],
+    permissions: { contents: 'read', pull_requests: 'read', metadata: 'read' },
+  });
 }
 
 /** The most repositories the model is told of, the last pushed to first. */

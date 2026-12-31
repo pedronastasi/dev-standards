@@ -22,7 +22,11 @@ name: DeepSeek Review (reusable)
 # people wrote since, so a point that was answered or fixed is not raised again;
 # it lists at most `max-findings` points. The model may read more of the
 # repository, and of others with the same owner, through read-only
-# tools (specs/001-the-reviewer-explores-code.md). It never runs on
+# tools (specs/001-the-reviewer-explores-code.md), the issues the pull request
+# links (specs/003-the-reviewer-reads-issues.md) and, when its caller turns it
+# on, the related pull requests its title, description and comments link, of
+# this repository and of the same owner's
+# (specs/004-the-reviewer-reads-linked-pull-requests.md). It never runs on
 # `pull_request_target`, runs no code of the pull request, and stops before it
 # asks the model when a comment is on a pull request from a fork. Needs a DEEPSEEK_API_KEY secret
 # in the repository, from https://platform.deepseek.com, and the `DeepSeek
@@ -81,15 +85,27 @@ on:
           turn this on only where no issue or pull request holds private data.
         type: boolean
         default: false
+      read-pull-requests:
+        description: >-
+          Send the model the pull requests that the pull request's title,
+          description, comments and reviews link, in this repository and in
+          repositories of the same owner. `private-paths` does not cover a pull
+          request, so turn this on only where no pull request holds private
+          data. Another repository's is read only when it is at least as visible
+          as this one, declares its private paths in
+          `.github/deepseek-private-paths`, and is of the same owner; a private
+          one also needs the GitHub App below with Pull requests: read-only.
+        type: boolean
+        default: false
     secrets:
       deepseek-api-key:
         description: A DeepSeek API token from https://platform.deepseek.com.
         required: true
       app-id:
         description: >-
-          The ID of a GitHub App with read-only contents, installed on this
-          repository's owner. The private repositories it was given there can be
-          read. Never used by a public repository.
+          The ID of a GitHub App with read-only contents and pull requests,
+          installed on this repository's owner. The private repositories it was
+          given there can be read. Never used by a public repository.
         required: false
       app-private-key:
         description: A private key of that App, in PEM format.
@@ -160,6 +176,7 @@ jobs:
       - name: Review
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          READ_PULL_REQUESTS: ${{ inputs.read-pull-requests }}
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}

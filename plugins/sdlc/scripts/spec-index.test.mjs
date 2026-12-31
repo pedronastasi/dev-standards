@@ -71,6 +71,30 @@ test('implemented without a citing test fails', () => {
   assert.match(run(files).problems.join('\n'), /001-export\.md: implemented, but no file/);
 });
 
+test('a test under .github cites the spec, and a hidden tooling folder does not', () => {
+  const uncited = { ...clean, 'test/export.test.ts': '// nothing here\n' };
+  const github = withIndex(
+    {
+      ...uncited,
+      '.github/scripts/export.test.mjs': '// specs/001-export.md\n',
+    },
+    ['--tests', '.'],
+  );
+  assert.deepEqual(run(github, ['--tests', '.']).problems, []);
+
+  const tooling = withIndex(
+    {
+      ...uncited,
+      '.claude/worktrees/w/test/export.test.ts': '// specs/001-export.md\n',
+    },
+    ['--tests', '.'],
+  );
+  assert.match(
+    run(tooling, ['--tests', '.']).problems.join('\n'),
+    /001-export\.md: implemented, but no file/,
+  );
+});
+
 test('an unrecognised key fails', () => {
   const files = withIndex({
     ...clean,
