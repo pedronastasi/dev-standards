@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0 (2026-12-31)
+
+## What's Changed
+* docs: specify how the reviewer reads issues (spec 003) by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/70
+* feat: have Renovate move standards-ref with its uses line by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/72
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.12.2...v0.13.0
+
 ## 0.12.2 (2026-12-31)
 
 ## What's Changed
