@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Write a specification in the repository's specs folder, starting with an interview so the developer makes the decisions the spec records. Use when the user asks for a spec, says "let's specify" or "spec this out", wants behaviour defined before it is implemented, or is about to implement something non-trivial that no spec covers yet.
+description: Write a specification in the repository's specs folder, starting with an interview so the developer makes the decisions the spec records, and splitting work too big for one small pull request into several specs. Use when the user asks for a spec, says "let's specify" or "spec this out", wants behaviour defined before it is implemented, or is about to implement something non-trivial that no spec covers yet.
 ---
 
 # Writing a spec
@@ -36,6 +36,40 @@ A position spec whose default nobody would have chosen anyway is a summary. If
 you cannot name the reflexive approach you are rejecting, you are writing a
 contract spec — or nothing.
 
+## One spec is one small pull request
+
+The reflexive spec covers the whole feature, and its pull request then changes
+40 files that nobody can review well. Size the work before writing it: **a spec
+describes work that one pull request can deliver in fewer than 12 changed
+files**. Bigger work becomes several specs, never one spec built in parts: a
+spec has one status and one `pr`, so it cannot say that half of it exists.
+
+**What counts.** Every file the pull request adds, edits or deletes, tests and
+docs included. Leave out what a tool generates (lockfiles, migration snapshots,
+the spec index) and the spec itself. A mechanical change of a line or two per
+file, such as a rename, may touch more, but goes in a spec or pull request of
+its own, with no behaviour change beside it. The count is a ceiling, not a
+target: split a piece with fewer files too, when it holds two behaviours that
+can be reviewed apart.
+
+**Where to cut.** By behaviour, not by layer: "record the payment", then "show
+it to staff", then "email the receipt", not "the tables", "the services", "the
+routes". Each piece must:
+
+- leave `main` working and safe to release once merged, even if the next piece
+  is never built;
+- have its own Verification, provable without the later pieces;
+- depend only on pieces before it, so that each branches from `main` after the
+  one it needs has merged.
+
+If the first piece is still too big, cut its scope: one case, one kind of user
+or one provider first. Work that needs a migration of existing data, or a
+refactor to make room for it, gets that as a piece of its own, first.
+
+Never shrink the count by leaving out tests, or by putting unrelated code in
+one file. If no cut leaves `main` working, say so in the outline and let the
+developer accept the larger piece.
+
 ## Step 0 — Interview before writing anything
 
 **Write no spec file until the developer has answered.** A spec records
@@ -48,6 +82,9 @@ Read `<Constitution>`, list `<Specs>`, and skim any spec that overlaps. The most
 useful question — "this contradicts `004`, which wins?" — can only be asked
 after reading. If the work is already specified, say so and stop: editing an
 existing spec beats adding a near-duplicate.
+
+Then list the files the work would add or change, from the code as it is now,
+to know whether it is one piece or several.
 
 ### Then ask
 
@@ -69,11 +106,19 @@ any the prompt already answers, and say which you skipped and what you assumed.
 ### Then confirm the outline
 
 Play the answers back as a short outline — title, kind, opening paragraph, and
-the headings as claims — and get an explicit go-ahead. Then write the whole
-spec without stopping again. A decision nobody has made yet is an ADR: run
-`/sdlc:adr` first rather than improvising it here.
+the headings as claims — and get an explicit go-ahead. When the work is several
+pieces, play back all of them in the order they will be built, each with its
+title, what it delivers alone, the pieces it needs and its expected number of
+files, with the full outline of each. The file lists stay in the conversation:
+in a spec they would be wrong after the first refactor.
+
+Then write every approved spec without stopping again. A decision nobody has
+made yet is an ADR: run `/sdlc:adr` first rather than improvising it here.
 
 ## Steps — after the outline is approved
+
+For several pieces, follow steps 1 to 6 for each, numbered in the order they
+will be built, then 7 to 9 once.
 
 1. **Number it**: list `<Specs>`, take the next integer, **three digits**. (ADRs
    are four. Do not mix them.)
@@ -92,7 +137,10 @@ spec without stopping again. A decision nobody has made yet is an ADR: run
    ```
 
 4. **Open** with the title line and two or three lines on what this defines and
-   what it leaves out. No `## Overview` — that paragraph is the overview.
+   what it leaves out. No `## Overview` — that paragraph is the overview. A
+   piece of larger work also names the specs it needs and the ones that carry
+   on from it. A rule that several pieces share is written once, in the first
+   that needs it, and cited by the others.
 5. **Write it** in the house style below.
 6. **End with `## Verification`** for a position spec: numbered items (V1, V2…)
    a test can cite. A pure-reference contract spec may omit it.
@@ -101,8 +149,8 @@ spec without stopping again. A decision nobody has made yet is an ADR: run
    two directories above this skill's base directory. Commit `<Specs>README.md`
    with the spec; a stale index fails CI.
 8. **Format** with the repository's formatter. Wrap prose at 80 columns by hand.
-9. **Commit the spec on its own**, before the implementation, and offer
-   `/sdlc:implement-spec` as the next step.
+9. **Commit the specs on their own**, before any implementation, and offer
+   `/sdlc:implement-spec` as the next step, for the first piece only.
 
 ## Format
 

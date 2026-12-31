@@ -18,6 +18,8 @@ have yet.
 - Already `implemented`: say so and stop. A change to it is an ordinary branch.
 - A decision the spec does not make comes up: ask the user, and record it with
   `/sdlc:adr` if it is non-obvious. Do not settle it silently in code.
+- It needs another spec that is not `implemented` on `origin/main`: say so and
+  offer to build that one first. Do not branch from its open pull request.
 
 Several agents may work on the repository at once, each in its own worktree.
 Never implement in the shared checkout.
@@ -59,9 +61,17 @@ Never implement in the shared checkout.
    the test that will prove it, plus the files you expect to touch. Wait for a
    go-ahead if the plan contradicts what the code does now.
 
+   **Count those files** as "One spec is one small pull request" in `/sdlc:spec`
+   says. At 12 or more, do not start: propose how to split the spec, following
+   that section, and wait for the user to agree to the split or accept the
+   larger pull request. After a split, this branch narrows the spec, adds the
+   later pieces as new `specified` specs, and builds only the first.
+
 5. **Implement, tests first where you can.** Each `§ Verification` item gets a
    test cited the way the **Spec citation** row says. Fake only the external
    boundaries (network, third-party APIs, the clock), not your own modules.
+   If the branch grows to 12 files or more all the same, stop and propose the
+   split then, unless the user already accepted the size.
 
 6. **Amend specs in the same branch** wherever the implementation and a spec
    disagree, or this spec says another one changes.

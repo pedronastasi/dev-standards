@@ -30,16 +30,16 @@ anyone who opens that repository.
 
 ## Skills
 
-| Skill                  | Use it to                                                                         |
-| ---------------------- | --------------------------------------------------------------------------------- |
-| `/sdlc:adopt`          | Bring a repository up to the standard, or audit one that adopted it for gaps      |
-| `/sdlc:spec`           | Settle what a spec must say through an interview, then write it                   |
-| `/sdlc:adr`            | Pressure-test a decision, then record it                                          |
-| `/sdlc:implement-spec` | Build a `specified` spec in its own worktree, tests citing each Verification item |
-| `/sdlc:open-pr`        | Open a PR that follows the template, then loop until its review is clean          |
-| `/sdlc:screenshots`    | Put before-and-after screenshots of a frontend change in its PR                   |
-| `/sdlc:fix-issue`      | Fix a GitHub issue in a worktree, open the PR, and answer the review until clean  |
-| `/sdlc:new-skill`      | Add a skill, in the plugin, in one repository, or personally                      |
+| Skill                  | Use it to                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `/sdlc:adopt`          | Bring a repository up to the standard, or audit one that adopted it for gaps       |
+| `/sdlc:spec`           | Settle what a spec must say in an interview, then write it, sized for one small PR |
+| `/sdlc:adr`            | Pressure-test a decision, then record it                                           |
+| `/sdlc:implement-spec` | Build a `specified` spec in its own worktree, tests citing each Verification item  |
+| `/sdlc:open-pr`        | Open a PR that follows the template, then loop until its review is clean           |
+| `/sdlc:screenshots`    | Put before-and-after screenshots of a frontend change in its PR                    |
+| `/sdlc:fix-issue`      | Fix a GitHub issue in a worktree, open the PR, and answer the review until clean   |
+| `/sdlc:new-skill`      | Add a skill, in the plugin, in one repository, or personally                       |
 
 The skills are generic. Each reads the `## Conventions` table in the
 repository's `CLAUDE.md` for its paths, commands and private-data rules, so a
