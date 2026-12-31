@@ -10,6 +10,18 @@
     "enabled": true,
     "schedule": ["before 9am on monday"]
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "A caller's standards-ref, which names the same release as the `uses:` line above it: standards-ref: <sha> # v0.12.1",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "standards-ref:\\s+['\"]?(?<currentDigest>[0-9a-f]{40})['\"]?\\s+#\\s*(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "pedronastasi/dev-standards",
+      "datasourceTemplate": "github-tags"
+    }
+  ],
   "packageRules": [
     {
       "matchUpdateTypes": ["patch"],
@@ -25,6 +37,13 @@
     },
     {
       "matchManagers": ["github-actions"],
+      "groupName": "github actions",
+      "automerge": false
+    },
+    {
+      "description": "standards-ref moves in the pull request that moves its `uses:` line",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["pedronastasi/dev-standards"],
       "groupName": "github actions",
       "automerge": false
     },

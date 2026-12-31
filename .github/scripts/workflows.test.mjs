@@ -121,3 +121,18 @@ test('read-issues is off by default, and reaches the reviewer (specs/003 V1)', (
   assert.match(workflow, /\n {6}read-issues:\n[\s\S]*?type: boolean\n {8}default: false\n/);
   assert.match(workflow, /\n {10}READ_ISSUES: \$\{\{ inputs\.read-issues \}\}\n/);
 });
+
+test('the Renovate preset reads a standards-ref with its version', () => {
+  const preset = JSON.parse(readFileSync(new URL('../../default.json', import.meta.url), 'utf8'));
+  const [manager] = preset.customManagers;
+  const read = line => new RegExp(manager.matchStrings[0]).exec(line)?.groups;
+  const sha = 'a'.repeat(40);
+
+  assert.deepEqual(
+    { ...read(`      standards-ref: ${sha} # v0.12.1`) },
+    { currentDigest: sha, currentValue: 'v0.12.1' },
+  );
+  // Without a release there is nothing to compare, so Renovate leaves it alone.
+  assert.equal(read(`      standards-ref: ${sha}`), undefined);
+  assert.equal(read(`      standards-ref: ${sha} # main`), undefined);
+});
