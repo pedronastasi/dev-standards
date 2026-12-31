@@ -33,8 +33,8 @@ type Visible = keyof typeof VISIBILITY;
 /** A record as GitHub describes it, as far as this reads one. */
 type Record_ = Record<string, unknown>;
 
-/** What reading one repository needs: its token, and how visible it is. */
-type Access = { token: string | undefined; visibility: Visible };
+/** What reading one repository needs: its token, and whether an outsider's pull request is read. */
+type Access = { token: string | undefined; open: boolean };
 
 /**
  * One record, or why it was not read, in words of the reviewer's own. A
@@ -84,7 +84,7 @@ async function accessTo({
   repositories: { off: boolean; only?: string[] | undefined };
   signal: AbortSignal;
 }): Promise<Access | string> {
-  if (sameName(name, own)) return { token: undefined, visibility: caller };
+  if (sameName(name, own)) return { token: undefined, open: caller === 'public' };
   if (ownerOf(name) !== ownerOf(own)) return 'it has another owner';
   if (repositories.off) return 'the review reads no other repository';
   if (repositories.only && !repositories.only.some(allowed => sameName(allowed, name)))
@@ -94,7 +94,10 @@ async function accessTo({
     record: Record_,
     token: string | undefined,
   ): Promise<Access | string> => {
-    const visibility = visibilityOf(record as Partial<RepositoryRecord>) ?? 'private';
+    const stated = visibilityOf(record as Partial<RepositoryRecord>);
+    // Unknown is private for the visibility gate, but public for the outsider
+    // rule, as spec 001 and spec 004 say.
+    const visibility = stated ?? 'private';
     if (!sameName(record.full_name, name)) return 'it was moved';
     if (ownerOf(String(record.full_name)) !== ownerOf(own)) return 'it has another owner';
     if (VISIBILITY[visibility] > VISIBILITY[caller])
@@ -114,7 +117,7 @@ async function accessTo({
     // A comment-only file declares no paths and is consent; an empty or
     // unmatched one is not.
     if (!declaration) return 'it does not declare its private paths';
-    return { token, visibility };
+    return { token, open: stated === 'public' || stated === undefined };
   };
 
   const first = await readRecord(`/repos/${name}`, undefined, signal);
@@ -187,7 +190,7 @@ export async function readLinkedPullRequests({
     /** Why it was left out; empty when a record was read. */
     why?: string;
     record?: Record_;
-    visibility?: Visible;
+    open?: boolean;
   };
   const answers = await Promise.all(
     asked.map(async (reference): Promise<Answer> => {
@@ -197,7 +200,7 @@ export async function readLinkedPullRequests({
       const record = await readRecord(path, allowed.token, signal);
       if (record === 'not found') return { reference, skip: true };
       if (typeof record === 'string') return { reference, why: record };
-      return { reference, record, visibility: allowed.visibility };
+      return { reference, record, open: allowed.open };
     }),
   );
 
@@ -218,8 +221,7 @@ export async function readLinkedPullRequests({
       leave('GitHub did not give it');
       continue;
     }
-    const open = (answer.visibility ?? 'private') === 'public';
-    if (open && !INSIDERS.has(String(record.author_association ?? ''))) {
+    if (answer.open && !INSIDERS.has(String(record.author_association ?? ''))) {
       leave('its author is not of this repository');
       continue;
     }

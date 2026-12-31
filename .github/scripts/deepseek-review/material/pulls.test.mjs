@@ -243,6 +243,21 @@ test('in a public repository, or when nobody says, an outsider’s pull request 
   assert.equal(inPrivate.read.length, 1);
 });
 
+test('another repository of unknown visibility applies the outsider rule (specs/004 V6)', async () => {
+  const routes = {
+    '/repos/acme/other': { full_name: 'acme/other', default_branch: 'main' },
+    '/repos/acme/other/contents/.github/deepseek-private-paths': declared('# nothing private\n'),
+    '/repos/acme/other/pulls/5': pull({ title: 'Invented decoy', author_association: 'NONE' }),
+    '/repos/acme/other/pulls/6': pull({ title: 'Insider', author_association: 'MEMBER' }),
+  };
+  const { read, summary } = await readFrom(routes, ['acme/other#5 acme/other#6']);
+  assert.deepEqual(
+    read.map(p => p.title),
+    ['Insider'],
+  );
+  assert.match(summary, /`acme\/other#5` \(its author is not of this repository\)/);
+});
+
 test('five pull requests are read, and the summary names the others (specs/004 V7)', async () => {
   const routes = Object.fromEntries(
     [1, 2, 3, 4, 5, 6, 7].map(n => [`/repos/acme/shop/pulls/${n}`, pull()]),
