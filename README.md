@@ -168,8 +168,8 @@ repository's own rules — its `CLAUDE.md` conventions, its constitution, and th
 specs and ADRs the change cites or touches — driven by DeepSeek's
 `deepseek-flash` model (V4.1 Flash) at `high` reasoning effort, the way the Claude reviewer
 did. It reports only what a maintainer must act on: bugs, breaches of the
-constitution or a spec, private data, or a `## Why` or Verification table that
-does not hold up.
+constitution or a spec, code that breaks a design principle, private data, or a
+`## Why` or Verification table that does not hold up.
 
 **What it reads.** Besides the diff, the review reads three layers, each with
 its own budget so one cannot crowd out another:
@@ -284,6 +284,16 @@ earlier one, so a watcher is notified of every review; it reads the
 replies written since the last one, so a point that was answered or fixed is not raised again. It lists at
 most `max-findings` points (8 by default) and skips drafts and pull requests
 from bots and forks.
+
+**Design breaches block too.** The review holds the files a change touches to DRY,
+YAGNI, KISS, clean code, SOLID, separation of concerns, least surprise,
+scalability and consistency, and prefers classes to functional style in new modules
+(advice, not a block). Repeated logic, code nothing uses, mixed
+responsibilities, needless complexity and work that cannot scale are `high`; other
+breaches are `medium` or `low`. Old code counts too: a breach in a
+function, class or block the change edits blocks, and one elsewhere in a changed file
+is reported, so each pull request improves what it touches. The repository's own rules, specs and ADRs win. The rules are in
+[spec 005](specs/005-the-reviewer-holds-code-to-design-principles.md).
 
 **When the model's answer cannot be read.** DeepSeek can answer with blank text
 or an answer cut at its output limit, mostly on large pull requests. The

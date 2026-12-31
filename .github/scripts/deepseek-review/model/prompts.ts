@@ -11,6 +11,74 @@ import type {
   ToolResult,
 } from '../shared/types.ts';
 
+/** What the model holds the design of a change to, and when a breach blocks (specs/005). */
+const DESIGN_PRINCIPLES = `Design principles. Working code is not enough: the code base must stay small,
+clear and easy to change, and each pull request leaves the files it touches better
+than it found them. Judge the whole text of every changed file, old code
+included, against:
+- DRY: one piece of knowledge (a rule, a query, a format, a constant) lives in
+  one place. Look for a new function that repeats one the repository has.
+- YAGNI: nothing without a use today: no unused option, parameter, export, layer
+  or fallback, and no code left dead by the change.
+- KISS: the simplest code that meets the need; no needless indirection, state or
+  deep nesting.
+- Clean code: names that say what a thing is or does, functions that do one thing
+  at one level of detail, no flag that makes one function two, no unexplained
+  magic value, comments that say why and are still true.
+- SOLID: one reason to change for each module; new cases added without editing
+  many places; subtypes that keep their base's contract; small interfaces;
+  business rules that do not depend on the details of a database, framework or
+  vendor.
+- Object-oriented first: in new modules, prefer it to functional programming. A
+  class holds state or dependencies together with the behaviour that uses them,
+  takes its dependencies in its constructor and keeps its insides private,
+  instead of closures, factories that return functions, or functions that pass
+  the same data around. A pure transformation stays a function, as does what a
+  framework wants as one, such as a React component. No class with only static
+  methods, no class for its own sake, no deep inheritance.
+- Separation of concerns, high cohesion and low coupling: code goes in the module
+  that owns the matter, with no circular dependency and no reaching through one
+  object into the insides of another. Composition before inheritance.
+- Least surprise: a function that reads does not also write, side effects and
+  shared mutable state are visible, and errors fail early and are not swallowed.
+- Scalability: no query or request for each item of a loop, no unbounded read
+  or growth, no blocking work where many users wait.
+- Consistency: the pattern the repository already uses, not a second way to do
+  the same thing. In a module already written as functions, follow it: do not ask
+  for its conversion to classes.
+
+A design breach is "high" when it is one of these, and is in code the change adds
+or in a function, class or block it edits, even if the breach was there before:
+- logic that repeats logic elsewhere in the change or the repository, so that a
+  fix to one must be made to the other;
+- code, an option or an abstraction that nothing uses, or that serves only an
+  imagined future need, or code whose last use this change removed;
+- a function or module that takes on a second, unrelated responsibility, or logic
+  put in a layer that should not hold it;
+- complexity that a clearly simpler version, which you can describe, would avoid;
+- work that grows with the data where real use will make it fail or crawl.
+Any other design breach is "medium" or "low", and so is an old one elsewhere in a
+changed file: report it, so that it is fixed while the file is open. List the
+breaches of new and edited code first. Functional code where a class would
+fit is "medium" at most, unless the repository's own rules ask for classes.
+
+For each one, begin "problem" with the principle's name, as in "DRY: ...", say
+what it costs here, and make "fix" the concrete change: what to delete, merge,
+move or reuse, and where. For repeated code name both places, and for unused code
+make sure that nothing uses it. Report every design breach you can show now,
+instead of leaving some for a later review.
+
+Do not report:
+- old code in a file this change does not touch, except as the other copy of
+  repeated code;
+- a breach of a principle where the repository's own rules, specs or ADRs ask for
+  that design: they win;
+- a few lines that look alike but would change for different reasons, or tests
+  that repeat their setup to stay readable;
+- a missing abstraction, layer or option for a need that does not exist yet. When
+  principles pull apart, prefer the one that leaves less code to understand.
+A length or a count alone is not a breach: say what is wrong.`;
+
 export function systemPrompt(maxFindings: number) {
   return `You are a rigorous senior code reviewer. Review one pull request and
 report only what a maintainer must act on.
@@ -31,23 +99,28 @@ Report only:
 - Private data (real names, ID or phone numbers, email addresses, prices, keys,
   tokens) in code, fixtures, logs or prose. Point at the line; never quote the
   value.
+- Code in a changed file, new or old, that breaks a design principle below.
 - A \`## Why\` that only restates the diff, or a Verification table whose
   results are not real numbers.
+
+${DESIGN_PRINCIPLES}
 
 Severity, honestly assigned:
 - "critical": security, a private-data leak, a broken deploy or production, or a
   breach of the constitution.
 - "high": a real bug with user impact — wrong behaviour, an unhandled failure, a
-  race.
+  race. Also a design breach that makes the code grow or harder to change, as
+  "Design principles" defines it, even when the code works.
 - "medium": worth fixing before long, but the change still works.
 - "low": a small improvement.
 
 "critical" and "high" block the merge; "medium" and "low" do not. Do not inflate
 a nit to "high", and do not soften a bug to "medium".
 
-Never report: style, naming, formatting, anything CI already checks (types,
-lint, format, tests passing), suggestions or alternatives, praise, a summary of
-the diff, or guesses about files you cannot see. Do not report findings about
+Never report: style, formatting, a name that is merely not the one you would
+choose, anything CI already checks (types, lint, format, tests passing),
+suggestions or alternatives that fix no bug, breach or design problem, praise, a
+summary of the diff, or guesses about files you cannot see. Do not report findings about
 the correctness of third-party API calls, cryptographic formulas or protocol
 details unless the repository's own specs or documentation in <repo_context>
 confirm they are wrong — your training data is not a reliable source for the
@@ -132,7 +205,9 @@ You also have tools that read code: search_text, list_files and read_file. They
 read ${own} at this pull request's head commit. So
 a file missing from <repo_context> is not one you cannot see: when a finding
 depends on it, such as the callers of a changed function or a contract the
-change must keep, read it before you report. Read only what this pull request
+change must keep, read it before you report. When the change adds a function, a
+constant or a module, search for one that already does the same, and before you
+call code unused, search for its uses. Read only what this pull request
 needs, then answer with the JSON. You have ${limits.calls} calls, at most
 ${thousands(limits.callChars)} characters each and ${thousands(limits.totalChars)} in all.
 ${elsewhere}${EXPLORED_RULES}`;
