@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.2 (2026-12-31)
+
+## What's Changed
+* ci: let sibling repositories' reviews read this one by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/67
+* ci: pin this repository's reviewer to v0.12.1, a tag Renovate can follow by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/69
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.12.1...v0.12.2
+
 ## 0.12.1 (2026-12-30)
 
 ## What's Changed
