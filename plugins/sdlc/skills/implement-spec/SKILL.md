@@ -61,16 +61,17 @@ Never implement in the shared checkout.
    the test that will prove it, plus the files you expect to touch. Wait for a
    go-ahead if the plan contradicts what the code does now.
 
-   **Count those files** as "One spec is one small pull request" in `/sdlc:spec`
-   says. At 12 or more, do not start: propose how to split the spec, following
-   that section, and wait for the user to agree to the split or accept the
+   **Count those files** as "One spec is one small pull request" in
+   `../spec/SKILL.md` says; read that section now, since it sets the ceiling.
+   Over it, do not start: propose how to split the spec, following that
+   section, and wait for the user to agree to the split or accept the
    larger pull request. After a split, this branch narrows the spec, adds the
    later pieces as new `specified` specs, and builds only the first.
 
 5. **Implement, tests first where you can.** Each `§ Verification` item gets a
    test cited the way the **Spec citation** row says. Fake only the external
    boundaries (network, third-party APIs, the clock), not your own modules.
-   If the branch grows to 12 files or more all the same, stop and propose the
+   If the branch grows past step 4's ceiling all the same, stop and propose the
    split then, unless the user already accepted the size.
 
 6. **Amend specs in the same branch** wherever the implementation and a spec
