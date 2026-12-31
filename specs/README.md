@@ -10,13 +10,14 @@ described is **not** in the code yet.
 on every run rather than declared. A spec marked `implemented` with no citing
 test fails the check.
 
-| Spec                                                                                            | Status      | Implemented | PR  | Tests | Constitution | ADRs           |
-| ----------------------------------------------------------------------------------------------- | ----------- | ----------- | --- | ----- | ------------ | -------------- |
-| [000 — Constitution](000-constitution.md)                                                       | standing    | —           | —   | 5     | —            | —              |
-| [001 — The Reviewer Explores Code](001-the-reviewer-explores-code.md)                           | implemented | 2026-12-25  | #53 | 11    | C1, C3, C4   | [0005]         |
-| [002 — A Reply Starts a Review](002-a-reply-starts-a-review.md)                                 | implemented | 2026-12-30  | #59 | 6     | C3, C4       | [0007]         |
-| [003 — The Reviewer Reads Issues](003-the-reviewer-reads-issues.md)                             | specified   | —           | —   | 5     | C1, C4       | [0005], [0009] |
-| [004 — The Reviewer Reads Linked Pull Requests](004-the-reviewer-reads-linked-pull-requests.md) | implemented | 2026-12-31  | #74 | 6     | C1, C4       | [0005], [0009] |
+| Spec                                                                                                      | Status      | Implemented | PR  | Tests | Constitution | ADRs           |
+| --------------------------------------------------------------------------------------------------------- | ----------- | ----------- | --- | ----- | ------------ | -------------- |
+| [000 — Constitution](000-constitution.md)                                                                 | standing    | —           | —   | 5     | —            | —              |
+| [001 — The Reviewer Explores Code](001-the-reviewer-explores-code.md)                                     | implemented | 2026-12-25  | #53 | 11    | C1, C3, C4   | [0005]         |
+| [002 — A Reply Starts a Review](002-a-reply-starts-a-review.md)                                           | implemented | 2026-12-30  | #59 | 6     | C3, C4       | [0007]         |
+| [003 — The Reviewer Reads Issues](003-the-reviewer-reads-issues.md)                                       | specified   | —           | —   | 5     | C1, C4       | [0005], [0009] |
+| [004 — The Reviewer Reads Linked Pull Requests](004-the-reviewer-reads-linked-pull-requests.md)           | implemented | 2026-12-31  | #74 | 6     | C1, C4       | [0005], [0009] |
+| [005 — The Reviewer Holds Code to Design Principles](005-the-reviewer-holds-code-to-design-principles.md) | implemented | 2026-12-31  | —   | 2     | —            | —              |
 
 [0005]: ../docs/adr/0005-the-reviewer-explores-code-with-read-only-tools.md
 [0007]: ../docs/adr/0007-a-reply-starts-a-review.md
