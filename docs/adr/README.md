@@ -14,3 +14,4 @@ record that supersedes it.
 | [0006](0006-a-github-app-opens-the-release-pull-request.md)             | A GitHub App opens the release pull request                                      | accepted |
 | [0007](0007-a-reply-starts-a-review.md)                                 | A reply starts a review                                                          | accepted |
 | [0008](0008-the-reviewer-runs-from-its-own-commit.md)                   | The reviewer runs from its own commit, not from the workflow's text              | accepted |
+| [0009](0009-one-tool-reads-github-from-a-list-of-paths.md)              | One tool reads GitHub, from a list of paths                                      | accepted |

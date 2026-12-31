@@ -1,7 +1,7 @@
 ---
 status: specified
 constitution: [C1, C4]
-adr: [0005]
+adr: [0005, 0009]
 ---
 
 # 003 — The Reviewer Reads Issues
@@ -19,10 +19,8 @@ and one more place to get them wrong. There is one tool instead, `github_get`,
 and a list of the paths it accepts. Reading something more is a line in that
 list, with the fields it returns.
 
-GitHub's own MCP server was rejected. It reads files and diffs without knowing
-a repository's private paths, and the reviewer would need an MCP client. A
-framework such as LangChain was rejected too: every package installed would run
-beside the model's key and a token that can write to pull requests.
+[ADR-0009](../docs/adr/0009-one-tool-reads-github-from-a-list-of-paths.md) has
+what else was rejected: GitHub's MCP server and a framework such as LangChain.
 
 ## It is off until a repository turns it on
 
@@ -52,11 +50,11 @@ The model gets each issue's title, state and text, not its comments, which it
 can ask for with the tool. It is told to check whether the change does what the
 issue asks, and that a pull request may say it does only part.
 
-| Limit                       | Value  | Source                                       |
-| --------------------------- | ------ | -------------------------------------------- |
-| Issues linked               | 5      | Chosen; not measured                         |
-| Characters, all of them     | 20,000 | Chosen: what replies share in spec 002       |
-| Entries in a page of a list | 30     | GitHub's default for a list, read 2026-12-31 |
+| Limit                       | Value  | Source                                           |
+| --------------------------- | ------ | ------------------------------------------------ |
+| Issues linked               | 5      | Chosen; not measured                             |
+| Characters, all of them     | 20,000 | Chosen: what replies share in spec 002           |
+| Entries in a page of a list | 30     | GitHub's default for a list, measured 2026-12-30 |
 
 The first ones named are read. One that does not fit is cut, and the summary
 names what was cut or left out.
@@ -135,6 +133,20 @@ read, and the job's log has counts only.
 
 Linked issues come first, and `github_get` after. This spec stays `specified`
 until both are in the code.
+
+[Spec 001](001-the-reviewer-explores-code.md) describes the reviewer as it is, so
+it is amended by the pull requests that change it, and not before. Until then it
+is right, and this spec says what will differ. The one that adds `github_get`
+amends:
+
+- its table of three tools, and that every tool takes `repository`: this one
+  does not;
+- "What a tool returns is evidence", and its V7: only for the three that read
+  code.
+
+The one that adds linked issues amends its V6: with tools off, the request is
+the one sent before tools existed, plus the linked issues where `read-issues`
+is on.
 
 `dev-standards` turns it on first. After about ten reviews there, a number
 chosen and not measured, the developer decides whether issues led to findings
