@@ -60,19 +60,30 @@ export async function readRepoFile(
   repo: string,
   path: string,
   ref: string,
-  token?: string,
-  signal?: AbortSignal,
+  {
+    token,
+    signal,
+    redirect,
+  }: {
+    token?: string | undefined;
+    signal?: AbortSignal | undefined;
+    redirect?: 'follow' | 'manual' | 'error' | undefined;
+  } = {},
 ) {
+  const options = {
+    ...(signal ? { signal } : {}),
+    ...(redirect ? { redirect } : {}),
+  };
   const res = await fetch(
     apiUrl(`/repos/${repo}/contents/${encodePath(path)}?ref=${encodeURIComponent(ref)}`),
-    { headers: apiHeaders(token), ...(signal ? { signal } : {}) },
+    { headers: apiHeaders(token), ...options },
   );
   if (res.status === 404) return '';
   if (!res.ok) throw new Error(`GitHub GET contents/${path}: ${res.status}`);
   const data = (await res.json()) as { type?: string; content?: string; download_url: string };
   if (Array.isArray(data) || data.type !== 'file') return '';
   if (data.content) return Buffer.from(data.content, 'base64').toString('utf8');
-  const dl = await fetch(data.download_url, signal ? { signal } : {});
+  const dl = await fetch(data.download_url, options);
   return dl.ok ? dl.text() : '';
 }
 

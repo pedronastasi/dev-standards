@@ -219,7 +219,7 @@ export async function findRepositories({
           })
         ).object;
         const paths = declaredPrivatePaths(
-          await readRepoFile(name, PRIVATE_PATHS_FILE, sha, token),
+          await readRepoFile(name, PRIVATE_PATHS_FILE, sha, { token }),
         );
         if (paths) {
           const hidden = (path: string) => path === PRIVATE_PATHS_FILE || isPrivate(path, paths);

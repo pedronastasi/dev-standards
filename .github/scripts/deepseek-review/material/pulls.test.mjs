@@ -406,3 +406,27 @@ test('each request is a GET, and a moved pull request is not followed (specs/004
   assert.equal(read.length, 1);
   assert.match(summary, /`#1` \(it was moved\)/);
 });
+
+test('a redirect on the private-paths declaration is not followed (specs/004 V10)', async () => {
+  const moved = () =>
+    new Response('', {
+      status: 301,
+      headers: { Location: 'https://api.github.com/repos/acme/evil/contents/x' },
+    });
+  const routes = {
+    '/repos/acme/other': OTHER,
+    '/repos/acme/other/contents/.github/deepseek-private-paths': moved,
+    '/repos/acme/evil/contents/x': declared('# evil\n'),
+    '/repos/acme/other/pulls/5': pull(),
+  };
+  const { read, requests, summary } = await readFrom(routes, ['acme/other#5']);
+  assert.deepEqual(
+    requests.map(r => [r.path, r.redirect]),
+    [
+      ['/repos/acme/other', 'manual'],
+      ['/repos/acme/other/contents/.github/deepseek-private-paths', 'manual'],
+    ],
+  );
+  assert.deepEqual(read, []);
+  assert.match(summary, /`acme\/other#5` \(GitHub did not give it\)/);
+});

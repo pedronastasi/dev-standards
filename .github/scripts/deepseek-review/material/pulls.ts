@@ -102,13 +102,11 @@ async function accessTo({
     let declaration: string[] | undefined;
     try {
       declaration = declaredPrivatePaths(
-        await readRepoFile(
-          name,
-          PRIVATE_PATHS_FILE,
-          String(record.default_branch ?? 'main'),
+        await readRepoFile(name, PRIVATE_PATHS_FILE, String(record.default_branch ?? 'main'), {
           token,
           signal,
-        ),
+          redirect: 'manual',
+        }),
       );
     } catch {
       return 'GitHub did not give it';
