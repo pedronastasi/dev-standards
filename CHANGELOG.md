@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0 (2026-12-31)
+
+## What's Changed
+* feat: block a change that breaks design principles (spec 005) by @pedronastasi in https://github.com/pedronastasi/dev-standards/pull/76
+
+
+**Full Changelog**: https://github.com/pedronastasi/dev-standards/compare/v0.14.0...v0.15.0
+
 ## 0.14.0 (2026-12-31)
 
 ## What's Changed
