@@ -222,6 +222,19 @@ jobs:
 turns it off with `none`. A public repository reads only public ones and never
 uses the App.
 
+**Reading linked issues.** With `read-issues: true`, the model also gets the
+issues of the same repository that the pull request's title or description
+links, and checks the change against what they ask. It is off by default:
+`private-paths` does not cover an issue, so turn it on only where no issue or
+pull request holds private data. In a public repository only issues that its
+owner, a member or a collaborator wrote are read. The summary names the ones
+read, cut or left out. The limits are in
+[spec 003](specs/003-the-reviewer-reads-issues.md).
+
+On or off, the caller has to grant `issues: read`, as the example below does.
+**A caller whose pin is from before `read-issues` adds it in the pull request
+that moves the pin**: without it GitHub does not start the review.
+
 **Private paths.** Content that must never reach the model, such as a tenant's
 config, is listed in the caller's `private-paths` input, one path per line:
 
@@ -284,7 +297,7 @@ API directly rather than a subscription.
 jobs:
   review:
     uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@main
-    permissions: { contents: read, pull-requests: write, checks: write }
+    permissions: { contents: read, issues: read, pull-requests: write, checks: write }
     secrets:
       deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}
 ```

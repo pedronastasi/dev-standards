@@ -29,7 +29,10 @@ permissions:
 
 jobs:
   review:
-    uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@72668dc6ea055585a868df14165ad330cd20218a # v0.12.1
-    permissions: { contents: read, pull-requests: write, checks: write }
+    uses: pedronastasi/dev-standards/.github/workflows/deepseek-review.yml@dcb83ff98db1312c61e5377bfdb61f3bb7b548be # spec 003, not released yet
+    permissions: { contents: read, issues: read, pull-requests: write, checks: write }
+    with:
+      # This repository is public, so its issues hold nothing private.
+      read-issues: true
     secrets:
       deepseek-api-key: ${{ secrets.DEEPSEEK_API_KEY }}

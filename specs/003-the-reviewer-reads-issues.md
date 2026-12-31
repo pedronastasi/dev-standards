@@ -53,11 +53,14 @@ issue asks, and that a pull request may say it does only part.
 | Limit                       | Value  | Source                                           |
 | --------------------------- | ------ | ------------------------------------------------ |
 | Issues linked               | 5      | Chosen; not measured                             |
+| Numbers looked up           | 20     | Chosen: only GitHub tells an issue from a PR     |
 | Characters, all of them     | 20,000 | Chosen: what replies share in spec 002           |
 | Entries in a page of a list | 30     | GitHub's default for a list, measured 2026-12-30 |
 
 The first ones named are read. One that does not fit is cut, and the summary
-names what was cut or left out.
+names what was cut or left out. Of the numbers past the 20 looked up it gives only
+the count, since any of them may be a pull request's. Reading them all may take 30
+seconds, a number chosen too; what has not come by then is left out.
 
 Linked issues are read when `max-tool-calls` is 0 as well. Editing an issue
 starts no review.
